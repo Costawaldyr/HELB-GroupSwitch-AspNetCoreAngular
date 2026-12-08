@@ -1,0 +1,240 @@
+.login-header {
+  margin-bottom: 1.75rem;
+  text-align: center;
+}
+
+.login-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-navy);
+  background: var(--color-gold-soft);
+  border-radius: var(--radius-pill);
+}
+
+.login-badge .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.login-title {
+  margin: 0;
+  font-size: 1.75rem;
+  color: var(--color-navy);
+}
+
+.login-subtitle {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--color-navy);
+}
+
+.login-description {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.login-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1.5rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.login-legend {
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-navy);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.form-error .icon {
+  margin-top: 0.125rem;
+}
+
+label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 1rem;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+input {
+  width: 100%;
+  padding: 0.75rem 1rem 0.75rem 2.75rem;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+#password {
+  padding-right: 2.75rem;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 0.5rem;
+  display: flex;
+  padding: 0.375rem;
+  color: var(--color-text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.toggle-password:hover {
+  color: var(--color-navy);
+}
+
+.link-button {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+input:focus-visible,
+.toggle-password:focus-visible,
+.link-button:focus-visible,
+.login-button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.login-button {
+  padding: 0.75rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-surface);
+  background: var(--color-navy);
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.login-button:hover:not(:disabled) {
+  background: var(--color-navy-hover);
+}
+
+.login-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-error);
+  background: var(--color-error-soft);
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-control);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-error);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+@media (max-width: 600px) {
+  .login-header {
+    margin-bottom: 1.25rem;
+  }
+
+  .login-title {
+    font-size: 1.5rem;
+  }
+
+  .login-subtitle {
+    font-size: 1rem;
+  }
+
+  .login-fieldset {
+    padding: 1.25rem 1rem 1rem;
+  }
+}
+
+@media (pointer: coarse) {
+  input,
+  .login-button {
+    min-height: 2.75rem;
+  }
+
+  .toggle-password {
+    right: 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .link-button {
+    padding: 0.5rem 0;
+  }
+}

@@ -1,0 +1,6 @@
+﻿<app-navbar class="layout-navbar" (menuToggled)="toggleSidebar()" />
+<app-sidebar class="layout-sidebar" [isOpen]="isSidebarOpen()" (navigated)="closeSidebar()" />
+
+<main class="layout-content">
+  <router-outlet />
+</main>

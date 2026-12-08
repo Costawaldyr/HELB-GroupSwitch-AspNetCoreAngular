@@ -1,0 +1,36 @@
+﻿:host {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: var(--navbar-height) 1fr;
+  grid-template-areas:
+    'navbar navbar'
+    'sidebar content';
+  min-height: 100vh;
+}
+
+.layout-navbar {
+  grid-area: navbar;
+}
+
+.layout-sidebar {
+  grid-area: sidebar;
+}
+
+.layout-content {
+  grid-area: content;
+  min-width: 0;
+  padding: 32px;
+}
+
+@media (max-width: 768px) {
+  :host {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'navbar'
+      'content';
+  }
+
+  .layout-content {
+    padding: var(--content-padding);
+  }
+}

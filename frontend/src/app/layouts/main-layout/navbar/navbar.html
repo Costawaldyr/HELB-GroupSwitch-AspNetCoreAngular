@@ -1,0 +1,74 @@
+<header class="navbar">
+  <button type="button" class="icon-button menu-button" (click)="toggleMenu()" aria-label="Ouvrir le menu">
+    <lucide-icon [img]="icons.menu" [size]="22" aria-hidden="true" />
+  </button>
+
+  <a class="brand" [routerLink]="dashboardPath">
+    <span class="brand-logo" aria-hidden="true">GS</span>
+    <span class="brand-text">
+      <span class="brand-name">GroupSwitch</span>
+    </span>
+  </a>
+
+  @if (canSearch()) {
+    <form class="search" role="search" (submit)="$event.preventDefault(); search(searchInput)">
+      <lucide-icon class="search-icon" [img]="icons.search" [size]="18" aria-hidden="true" />
+      <label for="navbar-search" class="visually-hidden">Rechercher un étudiant ou un groupe</label>
+      <input
+        #searchInput
+        id="navbar-search"
+        type="search"
+        class="search-input"
+        placeholder="Rechercher un étudiant, un groupe…"
+        autocomplete="off"
+      />
+      <kbd class="search-shortcut">Ctrl K</kbd>
+    </form>
+  }
+
+  <div class="navbar-spacer"></div>
+
+  <span class="realtime-status" [class.is-connected]="isRealtimeConnected()" role="status">
+    <span class="realtime-dot" aria-hidden="true"></span>
+    {{ realtimeLabels[realtimeStatus()] }}
+  </span>
+
+  <button type="button" class="icon-button notifications" aria-label="Notifications">
+    <lucide-icon [img]="icons.bell" [size]="20" aria-hidden="true" />
+    @if (unreadNotificationCount() > 0) {
+      <span class="notification-dot" aria-hidden="true"></span>
+      <span class="visually-hidden">{{ unreadNotificationCount() }} notifications non lues</span>
+    }
+  </button>
+
+  @if (session(); as currentSession) {
+    <div class="navbar-divider" aria-hidden="true"></div>
+
+    <div class="user">
+      <button
+        type="button"
+        class="user-button"
+        (click)="toggleUserMenu()"
+        [attr.aria-expanded]="isUserMenuOpen()"
+        aria-haspopup="menu"
+        aria-controls="user-menu"
+      >
+        <span class="user-avatar" aria-hidden="true">{{ initialsOf(currentSession) }}</span>
+        <span class="user-text">
+          <span class="user-name">{{ currentSession.firstName }} {{ currentSession.lastName }}</span>
+          <span class="user-role">{{ roleLabels[currentSession.role] }}</span>
+        </span>
+        <lucide-icon class="user-chevron" [img]="icons.chevron" [size]="16" aria-hidden="true" />
+      </button>
+
+      @if (isUserMenuOpen()) {
+        <div id="user-menu" class="user-menu" role="menu">
+          <button type="button" class="user-menu-item" role="menuitem" (click)="logout()">
+            <lucide-icon [img]="icons.logout" [size]="16" aria-hidden="true" />
+            Déconnexion
+          </button>
+        </div>
+      }
+    </div>
+  }
+</header>

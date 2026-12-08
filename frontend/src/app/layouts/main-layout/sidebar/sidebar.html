@@ -1,0 +1,50 @@
+<nav class="sidebar" aria-label="Navigation principale">
+  @for (section of visibleSections(); track section.title) {
+    <p class="section-title" [class.visually-hidden]="isCollapsed()">{{ section.title }}</p>
+    <ul class="nav-list">
+      @for (item of section.items; track item.path) {
+        <li>
+          <a
+            class="nav-item"
+            [routerLink]="item.path"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+            [attr.title]="isCollapsed() ? item.label : null"
+            (click)="onNavigate()"
+          >
+            <lucide-icon class="nav-icon" [img]="item.icon" [size]="20" aria-hidden="true" />
+            <span class="nav-label" [class.visually-hidden]="isCollapsed()">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+
+  <div class="sidebar-footer">
+    <button
+      type="button"
+      class="nav-item"
+      [attr.title]="isCollapsed() ? 'Déconnexion' : null"
+      (click)="logout()"
+    >
+      <lucide-icon class="nav-icon" [img]="logoutIcon" [size]="20" aria-hidden="true" />
+      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Déconnexion</span>
+    </button>
+
+    <button
+      type="button"
+      class="nav-item collapse-button"
+      [attr.aria-expanded]="!isCollapsed()"
+      [attr.title]="isCollapsed() ? 'Agrandir le menu' : null"
+      (click)="toggleCollapse()"
+    >
+      <lucide-icon
+        class="nav-icon"
+        [img]="isCollapsed() ? expandIcon : collapseIcon"
+        [size]="20"
+        aria-hidden="true"
+      />
+      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Réduire le menu</span>
+    </button>
+  </div>
+</nav>

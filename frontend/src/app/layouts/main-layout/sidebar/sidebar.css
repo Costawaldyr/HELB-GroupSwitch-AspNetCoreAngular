@@ -1,0 +1,135 @@
+:host {
+    display: block;
+    width: var(--sidebar-width);
+    position: sticky;
+    top: var(--navbar-height);
+    height: calc(100vh - var(--navbar-height));
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    overflow-x: hidden;
+    overflow-y: auto;
+    transition: width 0.2s ease;
+}
+
+:host(.is-collapsed) {
+    width: var(--sidebar-collapsed-width);
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 100%;
+    padding: 20px 16px;
+}
+
+.section-title {
+    margin: 0;
+    padding: 12px 12px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: var(--nav-item-height);
+    padding: 10px 12px;
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.nav-item:hover {
+    background: var(--color-background);
+}
+
+.nav-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+}
+
+.nav-item.is-active {
+    background: var(--color-gold-soft);
+    color: var(--color-navy);
+    font-weight: 600;
+}
+
+.nav-item.is-active .nav-icon {
+    color: var(--color-navy);
+}
+
+.nav-label {
+    flex: 1;
+}
+
+.sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+}
+
+.collapse-button {
+    color: var(--color-text-muted);
+}
+
+:host(.is-collapsed) .sidebar {
+    padding: 20px 12px;
+}
+
+:host(.is-collapsed) .nav-item {
+    justify-content: center;
+    padding: 10px 0;
+}
+
+:host(.is-collapsed) .section-title:not(:first-child) {
+    border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 768px) {
+
+    :host,
+    :host(.is-collapsed) {
+        position: fixed;
+        left: 0;
+        z-index: 20;
+        width: var(--sidebar-width);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+    }
+
+    :host(.is-open) {
+        transform: translateX(0);
+        box-shadow: var(--shadow-card);
+    }
+
+    .collapse-button {
+        display: none;
+    }
+}
