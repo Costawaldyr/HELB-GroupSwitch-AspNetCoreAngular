@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 
 namespace GroupSwitch.Data.Entities
 {
-    [Index(nameof(Name), IsUnique = true)]
     public class StudentGroup
     {
         public const int NameMaxLength = 100;

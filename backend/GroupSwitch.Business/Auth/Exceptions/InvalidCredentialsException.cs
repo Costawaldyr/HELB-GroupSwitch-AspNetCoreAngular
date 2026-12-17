@@ -8,7 +8,7 @@ namespace GroupSwitch.Business.Auth.Exceptions
 {
     public class InvalidCredentialsException : Exception
     {
-        private const string DefaultMessage = "Invalid username or password.";
+        public const string DefaultMessage = "Invalid username or password.";
 
         public InvalidCredentialsException() : base(DefaultMessage)
         {

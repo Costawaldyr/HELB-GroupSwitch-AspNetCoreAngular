@@ -42,8 +42,8 @@ namespace GroupSwitch.Tests.Api
 			}
 
 			var userService = scope.ServiceProvider.GetRequiredService<IUserService>();
-			var student = new NewUser(Username, $"{Username}@test.local", "Login", "Student", Password, UserRole.Student);
-			await userService.CreateUserAsync(student, CancellationToken.None);
+			var student = new NewAdmin(Username, $"{Username}@test.local", "Login", "Student", Password);
+			await userService.CreateAdminAsync(student, CancellationToken.None);
 		}
 
 		public Task DisposeAsync()

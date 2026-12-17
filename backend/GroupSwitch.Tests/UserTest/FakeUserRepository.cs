@@ -34,6 +34,11 @@ namespace GroupSwitch.Tests.UserTest
 			return Task.FromResult(_users.Any(user => user.Username == username));
 		}
 
+		public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken)
+		{
+			return Task.FromResult(_users.Any(user => user.Email == email));
+		}
+
 		public Task AddAsync(User user, CancellationToken cancellationToken)
 		{
 			_users.Add(user);

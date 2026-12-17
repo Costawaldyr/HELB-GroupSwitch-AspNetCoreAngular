@@ -29,7 +29,7 @@ namespace GroupSwitch.Tests.UserTest
 		[Fact]
 		public async Task CreateUserAsync_Should_StoreHashedPassword_When_UserIsCreated()
 		{
-			var user = await _userService.CreateUserAsync(CreateNewUser(Username), CancellationToken.None);
+			var user = await _userService.CreateAdminAsync(CreateNewUser(Username), CancellationToken.None);
 
 			var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, Password);
 			Assert.NotEqual(Password, user.PasswordHash);
@@ -39,7 +39,7 @@ namespace GroupSwitch.Tests.UserTest
 		[Fact]
 		public async Task CreateUserAsync_Should_SaveUser_When_UsernameIsFree()
 		{
-			await _userService.CreateUserAsync(CreateNewUser(Username), CancellationToken.None);
+			await _userService.CreateAdminAsync(CreateNewUser(Username), CancellationToken.None);
 
 			Assert.Single(_userRepository.Users);
 		}
@@ -47,10 +47,10 @@ namespace GroupSwitch.Tests.UserTest
 		[Fact]
 		public async Task CreateUserAsync_Should_ThrowUsernameAlreadyExists_When_UsernameIsTaken()
 		{
-			await _userService.CreateUserAsync(CreateNewUser(Username), CancellationToken.None);
+			await _userService.CreateAdminAsync(CreateNewUser(Username), CancellationToken.None);
 
 			await Assert.ThrowsAsync<UsernameAlreadyExistsException>(
-				() => _userService.CreateUserAsync(CreateNewUser(Username), CancellationToken.None));
+				() => _userService.CreateAdminAsync(CreateNewUser(Username), CancellationToken.None));
 		}
 
 		[Fact]
@@ -60,9 +60,9 @@ namespace GroupSwitch.Tests.UserTest
 				() => _userService.GetByIdAsync(Guid.NewGuid(), CancellationToken.None));
 		}
 
-		private static NewUser CreateNewUser(string username)
+		private static NewAdmin CreateNewUser(string username)
 		{
-			return new NewUser(username, $"{username}@test.local", "Test", "User", Password, UserRole.Student);
+			return new NewAdmin(username, $"{username}@test.local", "Test", "User", Password);
 		}
 	}
 }

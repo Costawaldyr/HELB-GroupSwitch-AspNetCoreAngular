@@ -7,12 +7,11 @@ using System.Threading.Tasks;
 
 namespace GroupSwitch.Business.Users.Models
 {
-    public record NewUser(
+    public record NewAdmin(
         string Username,
         string Email,
         string FirstName,
         string LastName,
-        string Password,
-        UserRole Role
+        string Password
     );
 }

@@ -339,12 +339,14 @@ namespace GroupSwitch.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                    b.HasIndex("StudyBlockId", "Name")
+                        .IsUnique()
+                        .HasFilter("[StudyBlockId] IS NOT NULL");
 
-                    b.HasIndex("StudyBlockId");
-
-                    b.ToTable("StudentGroups");
+                    b.ToTable("StudentGroups", t =>
+                        {
+                            t.HasCheckConstraint("CK_StudentGroups_Capacity_Positive", "[Capacity] IS NULL OR [Capacity] > 0");
+                        });
                 });
 
             modelBuilder.Entity("GroupSwitch.Data.Entities.StudyBlock", b =>

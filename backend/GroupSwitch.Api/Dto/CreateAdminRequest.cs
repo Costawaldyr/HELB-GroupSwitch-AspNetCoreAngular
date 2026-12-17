@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace GroupSwitch.Api.Dto
 {
-    public class CreateUserRequest
+    public class CreateAdminRequest
     {
         public const int PasswordMinLength = 8;
 
@@ -30,7 +30,5 @@ namespace GroupSwitch.Api.Dto
         [MaxLength(LoginRequest.PasswordMaxLength)]
         public string Password { get; set; } = string.Empty;
 
-        [EnumDataType(typeof(UserRole))]
-        public UserRole Role { get; set; }
     }
 }

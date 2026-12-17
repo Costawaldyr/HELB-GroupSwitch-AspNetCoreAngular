@@ -7,29 +7,27 @@ namespace GroupSwitch.Api.Security
 {
     public static class AdminSeeder
     {
-        public static async Task SeedAsync(IServiceProvider services, AdminSeedSettings settings, CancellationToken cancellationToken)
-        {
-            using var scope = services.CreateScope();
+		public static async Task SeedAsync(IServiceProvider services, AdminSeedSettings settings, CancellationToken cancellationToken)
+		{
+			using IServiceScope scope = services.CreateScope();
 
-            var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-            var isAdminAlreadyCreated = await userRepository.ExistsByUsernameAsync(settings.Username, cancellationToken);
+			IUserRepository userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+			bool adminAlreadyExists = await userRepository.ExistsByUsernameAsync(settings.Username, cancellationToken);
 
-            if (isAdminAlreadyCreated)
-            {
-                return;
-            }
+			if (adminAlreadyExists)
+			{
+				return;
+			}
 
-            var userService = scope.ServiceProvider.GetRequiredService<IUserService>();
-            var admin = new NewUser(
-                settings.Username,
-                settings.Email,
-                settings.FirstName,
-                settings.LastName,
-                settings.Password,
-                UserRole.Admin
-            );
+			IUserService userService = scope.ServiceProvider.GetRequiredService<IUserService>();
+			NewAdmin newAdmin = new NewAdmin(
+				settings.Username,
+				settings.Email,
+				settings.FirstName,
+				settings.LastName,
+				settings.Password);
 
-            await userService.CreateUserAsync(admin, cancellationToken);
-        }
-    }
+			await userService.CreateAdminAsync(newAdmin, cancellationToken);
+		}
+	}
 }
