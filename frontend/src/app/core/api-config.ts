@@ -1,2 +1,4 @@
 export const API_URL = 'http://localhost:5254';
-export const LOGIN_PATH = '/api/Auth/login';
+export const API_LOGIN_PATH = '/api/auth/login';
+export const STUDENTS_PATH = '/api/students';
+export const ADMINS_PATH = '/api/admins';

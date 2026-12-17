@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+
+.timetable {
+  --grid-line: #e5e7eb;
+  --conflict-bg: #fef2f2;
+  --conflict-border: #ef4444;
+  --conflict-text: #b91c1c;
+  --muted-text: #6b7280;
+}
+
+.timetable-row {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(5, minmax(0, 1fr));
+}
+
+.timetable-header {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--grid-line);
+  font-weight: 600;
+}
+
+.day-label {
+  text-align: center;
+}
+
+.timetable-body {
+  position: relative;
+}
+
+.hour-column {
+  position: relative;
+}
+
+.hour-label {
+  position: absolute;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #475569;
+}
+
+.day-column {
+  position: relative;
+  border-left: 1px solid var(--grid-line);
+  background-image:
+    repeating-linear-gradient(to bottom, #cbd5e1 0 1px, transparent 1px 60px),
+    repeating-linear-gradient(to bottom, #edf0f4 0 1px, transparent 1px 30px);
+}
+
+.session {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem 0.5rem;
+  overflow: hidden;
+  border-left: 4px solid;
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  background: hsl(var(--course-hue) 85% 95%);
+  border-color: hsl(var(--course-hue) 65% 42%);
+  color: hsl(var(--course-hue) 55% 25%);
+}
+
+.session strong {
+  font-size: 0.8rem;
+}
+
+.teacher {
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.session-details {
+  color: #475569;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-conflict {
+  background: var(--conflict-bg);
+  border-color: var(--conflict-border);
+  color: var(--conflict-text);
+}
