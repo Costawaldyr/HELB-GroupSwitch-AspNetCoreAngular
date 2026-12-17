@@ -1,0 +1,135 @@
+<dialog
+  #dialog
+  class="account-dialog"
+  aria-labelledby="account-dialog-title"
+  (cancel)="cancelled.emit()"
+>
+  <form class="account-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <header class="dialog-header">
+      <div>
+        <h2 id="account-dialog-title">New account</h2>
+        <p>Create a student or coordinator account.</p>
+      </div>
+      <button type="button" class="icon-button" aria-label="Close" (click)="cancelled.emit()">
+        ×
+      </button>
+    </header>
+
+    <div class="dialog-body">
+      @if (errorMessage()) {
+        <p class="form-error" role="alert">{{ errorMessage() }}</p>
+      }
+
+      <fieldset class="role-group">
+        <legend>Account type</legend>
+
+        <label class="role-option">
+          <input
+            type="radio"
+            name="role"
+            [checked]="isStudent()"
+            (change)="onRoleChange(userRoles.Student)"
+          />
+          Student
+        </label>
+
+        <label class="role-option">
+          <input
+            type="radio"
+            name="role"
+            [checked]="!isStudent()"
+            (change)="onRoleChange(userRoles.Admin)"
+          />
+          Coordinator
+        </label>
+      </fieldset>
+
+      <div class="field-grid">
+        @if (isStudent()) {
+          <div class="field full">
+            <label for="studentNumber">Student number</label>
+            <input
+              id="studentNumber"
+              formControlName="studentNumber"
+              [attr.aria-invalid]="fieldError('studentNumber') !== null"
+            />
+            @if (fieldError('studentNumber'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        }
+
+        <div class="field">
+          <label for="firstName">First name</label>
+          <input
+            id="firstName"
+            formControlName="firstName"
+            [attr.aria-invalid]="fieldError('firstName') !== null"
+          />
+          @if (fieldError('firstName'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="lastName">Last name</label>
+          <input
+            id="lastName"
+            formControlName="lastName"
+            [attr.aria-invalid]="fieldError('lastName') !== null"
+          />
+          @if (fieldError('lastName'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field full">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            formControlName="username"
+            autocomplete="off"
+            [attr.aria-invalid]="fieldError('username') !== null"
+          />
+          @if (fieldError('username'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field full">
+          <label for="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            formControlName="email"
+            [attr.aria-invalid]="fieldError('email') !== null"
+          />
+          @if (fieldError('email'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field full">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="fieldError('password') !== null"
+          />
+          @if (fieldError('password'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <footer class="dialog-footer">
+      <button type="button" class="button-secondary" (click)="cancelled.emit()">Cancel</button>
+      <button type="submit" class="button-primary" [disabled]="isSubmitting()">
+        {{ isSubmitting() ? 'Saving...' : 'Create account' }}
+      </button>
+    </footer>
+  </form>
+</dialog>

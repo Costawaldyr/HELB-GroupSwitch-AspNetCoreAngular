@@ -1,8 +1,13 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest, HttpStatusCode } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpRequest,
+  HttpStatusCode,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
-import { API_URL, LOGIN_PATH } from '../api-config';
+import { API_LOGIN_PATH, API_URL } from '../api-config';
 import { APP_PATHS } from '../app-paths';
 import { BEARER_SCHEME } from './auth.constants';
 import { AuthService } from './auth.service';
@@ -24,7 +29,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   );
 };
 
-function addTokenIfAllowed(request: HttpRequest<unknown>, authService: AuthService): HttpRequest<unknown> {
+function addTokenIfAllowed(
+  request: HttpRequest<unknown>,
+  authService: AuthService,
+): HttpRequest<unknown> {
   const session = authService.session();
   if (session === null || !authService.isAuthenticated()) {
     return request;
@@ -41,7 +49,7 @@ function addTokenIfAllowed(request: HttpRequest<unknown>, authService: AuthServi
 
 function isProtectedApiRequest(request: HttpRequest<unknown>): boolean {
   const isApiRequest = request.url.startsWith(`${API_URL}/api/`);
-  const isLoginRequest = request.url === `${API_URL}${LOGIN_PATH}`;
+  const isLoginRequest = request.url === API_LOGIN_PATH;
   return isApiRequest && !isLoginRequest;
 }
 

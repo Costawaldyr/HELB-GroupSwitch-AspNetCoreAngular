@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { APP_PATHS } from '../app-paths';
+import { USER_ROLE } from './auth.models';
 import { AuthService } from './auth.service';
 
 /**
@@ -15,4 +16,12 @@ export const authGuard: CanActivateFn & CanActivateChildFn = (_route, state) => 
   return authService.isAuthenticated()
     ? true
     : router.createUrlTree([APP_PATHS.login], { queryParams: { returnUrl: state.url } });
+};
+
+export const adminGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const isAdmin = authService.session()?.role === USER_ROLE.Admin;
+
+  return isAdmin ? true : router.createUrlTree([APP_PATHS.dashboard]);
 };

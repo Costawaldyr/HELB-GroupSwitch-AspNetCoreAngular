@@ -1,0 +1,39 @@
+<div class="timetable">
+  <div class="timetable-row timetable-header">
+    <span></span>
+    @for (day of days; track day.dayOfWeek) {
+      <span class="day-label">{{ day.label }}</span>
+    }
+  </div>
+
+  <div class="timetable-row timetable-body" [style.height.px]="gridHeight">
+    <div class="hour-column">
+      @for (mark of timeMarks; track mark.label) {
+        <span class="hour-label" [style.top.px]="mark.top">{{ mark.label }}</span>
+      }
+    </div>
+
+    @for (day of days; track day.dayOfWeek) {
+      <div class="day-column">
+        @for (placement of placementsOn(day.dayOfWeek); track placement.session.id) {
+          <article
+            class="session"
+            [class.session-conflict]="placement.session.hasConflict"
+            [style.--course-hue]="courseHueOf(placement.session)"
+            [style.top.px]="placement.top"
+            [style.height.px]="placement.height"
+          >
+            <strong>{{ placement.session.title }}</strong>
+            @if (placement.session.teacher) {
+              <span class="teacher">{{ placement.session.teacher }}</span>
+            }
+            <span class="session-details"
+              >{{ placement.session.startTime }}–{{ placement.session.endTime }} ·
+              {{ placement.session.room }}</span
+            >
+          </article>
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { API_URL, LOGIN_PATH } from '../api-config';
+import { API_URL, API_LOGIN_PATH } from '../api-config';
 import { SESSION_STORAGE_KEY } from './auth.constants';
 import { LoginRequest, LoginResponse, USER_ROLE, UserRole } from './auth.models';
 
@@ -14,8 +14,8 @@ export class AuthService {
 
   login(request: LoginRequest): Observable<LoginResponse> {
     return this.http
-      .post<LoginResponse>(`${API_URL}${LOGIN_PATH}`, request)
-      .pipe(tap(response => this.startSession(response)));
+      .post<LoginResponse>(`${API_URL}${API_LOGIN_PATH}`, request)
+      .pipe(tap((response) => this.startSession(response)));
   }
 
   logout(): void {
@@ -64,12 +64,14 @@ function isLoginResponse(value: unknown): value is LoginResponse {
   }
 
   const candidate = value as Record<string, unknown>;
-  return isNonEmptyText(candidate['token'])
-    && isNonEmptyText(candidate['expiresAtUtc'])
-    && isNonEmptyText(candidate['username'])
-    && isNonEmptyText(candidate['firstName'])
-    && isNonEmptyText(candidate['lastName'])
-    && isUserRole(candidate['role']);
+  return (
+    isNonEmptyText(candidate['token']) &&
+    isNonEmptyText(candidate['expiresAtUtc']) &&
+    isNonEmptyText(candidate['username']) &&
+    isNonEmptyText(candidate['firstName']) &&
+    isNonEmptyText(candidate['lastName']) &&
+    isUserRole(candidate['role'])
+  );
 }
 
 function isNonEmptyText(value: unknown): value is string {
@@ -77,7 +79,7 @@ function isNonEmptyText(value: unknown): value is string {
 }
 
 function isUserRole(value: unknown): value is UserRole {
-  return Object.values(USER_ROLE).some(role => role === value);
+  return Object.values(USER_ROLE).some((role) => role === value);
 }
 
 function isExpired(session: LoginResponse): boolean {

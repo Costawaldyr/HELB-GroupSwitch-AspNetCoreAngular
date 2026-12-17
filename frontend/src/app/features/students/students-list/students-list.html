@@ -1,0 +1,128 @@
+<section class="students-page">
+  <header class="page-header">
+    <div>
+      <h1>Students</h1>
+      <p>{{ totalCount() }} students</p>
+    </div>
+
+    <button type="button" class="button-primary" (click)="openForm()">Add student</button>
+  </header>
+
+  <div class="filters">
+    <div class="filter">
+      <label for="block-filter">Block</label>
+      <select id="block-filter" disabled>
+        <option>All blocks</option>
+      </select>
+    </div>
+
+    <div class="filter">
+      <label for="category-filter">Virtual category</label>
+      <select id="category-filter" disabled>
+        <option>All categories</option>
+      </select>
+    </div>
+
+    <div class="filter">
+      <label for="assignment-filter">Assignment</label>
+      <select
+        id="assignment-filter"
+        #assignmentSelect
+        (change)="onAssignmentChange(assignmentSelect.value)"
+      >
+        <option value="all">All states</option>
+        <option value="assigned">Assigned</option>
+        <option value="unassigned">Unassigned</option>
+      </select>
+    </div>
+  </div>
+
+  @if (errorMessage(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+
+  <app-account-form [isOpen]="isFormOpen()" (saved)="onAccountSaved()" (cancelled)="closeForm()" />
+
+  <div class="table-card">
+    @if (isLoading()) {
+      <p class="table-state">Loading...</p>
+    } @else {
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Email</th>
+            <th>Blocks</th>
+            <th>Virtual categories</th>
+            <th>Assignments</th>
+            <th class="actions-column">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (student of students(); track student.id) {
+            <tr>
+              <td>
+                <div class="student-cell">
+                  <span class="avatar">{{ initialsOf(student) }}</span>
+                  <span>{{ student.firstName }} {{ student.lastName }}</span>
+                </div>
+              </td>
+              <td class="muted">{{ student.email }}</td>
+              <td>
+                <div class="pills">
+                  @for (block of blockNamesOf(student); track block) {
+                    <span class="pill pill-neutral">{{ block }}</span>
+                  }
+                </div>
+              </td>
+              <td>
+                <div class="pills">
+                  @for (category of student.virtualCategories; track category.id) {
+                    <span class="pill pill-accent">{{ category.name }}</span>
+                  }
+                </div>
+              </td>
+              <td>
+                @if (student.assignments.length === 0) {
+                  <span class="pill pill-warning">Unassigned</span>
+                } @else {
+                  <span class="muted">{{ student.assignments.length }} group(s)</span>
+                }
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button type="button" class="text-button" disabled>Edit</button>
+                  <button type="button" class="text-button text-button-danger" disabled>
+                    Delete
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="table-state">No students found.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <footer class="page-footer">
+    <span>Showing {{ firstItemNumber() }}–{{ lastItemNumber() }} of {{ totalCount() }}</span>
+
+    <div class="pager">
+      <button
+        type="button"
+        class="button-secondary"
+        [disabled]="!hasPrevious()"
+        (click)="goToPrevious()"
+      >
+        Previous
+      </button>
+      <button type="button" class="button-secondary" [disabled]="!hasNext()" (click)="goToNext()">
+        Next
+      </button>
+    </div>
+  </footer>
+</section>

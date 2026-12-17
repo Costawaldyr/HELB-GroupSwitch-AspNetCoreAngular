@@ -1,0 +1,78 @@
+<header class="page-header">
+  <h1>Hyperplanning schedule</h1>
+  <p>Pick a group and a week to see its timetable.</p>
+</header>
+
+<section class="toolbar" aria-label="Schedule filters">
+  <label class="field">
+    <span>Group</span>
+    <select (change)="onGroupChange($any($event.target).value)">
+      @for (group of groups(); track group) {
+        <option [value]="group" [selected]="group === selectedGroup()">{{ group }}</option>
+      }
+    </select>
+  </label>
+
+  <div class="field">
+    <span>Week {{ weekNumber() }}</span>
+    <div class="week-stepper">
+      <button type="button" class="icon-button" aria-label="Previous week" (click)="previousWeek()">
+        ‹
+      </button>
+      <strong class="week-label">{{ weekLabel() }}</strong>
+      <button type="button" class="icon-button" aria-label="Next week" (click)="nextWeek()">
+        ›
+      </button>
+      <button type="button" class="button-secondary" (click)="goToCurrentWeek()">This week</button>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    class="button-primary"
+    [disabled]="!hasSelection() || isImporting()"
+    (click)="importSchedule()"
+  >
+    {{ isImporting() ? 'Importing…' : 'Import schedule' }}
+  </button>
+</section>
+
+<div class="legend-bar">
+  <ul class="legend" aria-label="Legend">
+    <li><i class="swatch course-colors"></i>Different color for each course</li>
+    <li><i class="swatch session-conflict"></i>Conflict</li>
+  </ul>
+  <p class="summary">{{ sessions().length }} sessions · {{ conflictCount() }} conflicts</p>
+</div>
+
+@if (errorMessage()) {
+  <p class="alert" role="alert">{{ errorMessage() }}</p>
+}
+
+<section class="timetable-card" [attr.aria-busy]="isLoading() || isImporting()">
+  @if (isImporting()) {
+    <section class="import-progress" role="status" aria-live="polite">
+      <div class="import-progress-heading">
+        <strong>Importing from Hyperplanning…</strong>
+        <span>{{ importProgress().completed }} / {{ importProgress().total }} week(s)</span>
+      </div>
+      @if (importProgress().completed < importProgress().total) {
+        <progress max="100" aria-label="Import in progress"></progress>
+      } @else {
+        <progress max="100" value="100" aria-label="Import complete"></progress>
+      }
+      <p class="import-message">{{ latestImportMessage() }}</p>
+      @for (entry of importDetails()?.log ?? []; track $index) {
+        <p class="import-log-entry">{{ entry.message }}</p>
+      }
+    </section>
+  } @else if (isLoading()) {
+    <p class="status">Loading schedule…</p>
+  }
+
+  @if (isEmpty()) {
+    <p class="status">No sessions planned for this week.</p>
+  }
+
+  <app-timetable [sessions]="sessions()" />
+</section>
