@@ -10,7 +10,7 @@ namespace GroupSwitch.Business.Users.Interfaces
 {
     public interface IUserService
     {
-        Task<User> CreateUserAsync(NewUser newUser, CancellationToken cancellationToken);
-        Task<User> GetByIdAsync(Guid id, CancellationToken cancellationToken);
-    }
+		Task<User> CreateAdminAsync(NewAdmin newAdmin, CancellationToken cancellationToken);
+		Task<User> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+	}
 }

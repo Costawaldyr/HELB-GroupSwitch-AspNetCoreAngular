@@ -5,6 +5,7 @@ using GroupSwitch.Business.Auth.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace GroupSwitch.Api.Controllers
@@ -13,22 +14,26 @@ namespace GroupSwitch.Api.Controllers
     [ApiController]
     public class AuthController : ControllerBase
     {
-        private readonly IAuthenticationService _authenticationService;
+		private readonly IAuthenticationService _authenticationService;
         private readonly JwtTokenGenerator _jwtTokenGenerator;
+		private readonly ILogger<AuthController> _logger;
 
-        public AuthController(IAuthenticationService authenticationService, JwtTokenGenerator jwtTokenGenerator)
+		public AuthController(IAuthenticationService authenticationService, JwtTokenGenerator jwtTokenGenerator, ILogger<AuthController> logger)
         {
             _authenticationService = authenticationService;
             _jwtTokenGenerator = jwtTokenGenerator;
+            _logger = logger;
         }
 
         [HttpPost]
         [Route("login")]
         [AllowAnonymous]
+		[EnableRateLimiting(Policies.Login)]
         [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
+		[ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+		public async Task<ActionResult<LoginResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
         {
             try
             {
@@ -37,21 +42,27 @@ namespace GroupSwitch.Api.Controllers
 
 				return Ok(new LoginResponse(token.Value, token.ExpiresAtUtc, user.Username, user.FirstName, user.LastName, user.Role.ToString()));
 			}
-            catch (InvalidCredentialsException exception)
+            catch (InvalidCredentialsException)
             {
-                return Unauthorized(new ProblemDetails { Title = exception.Message });
-            }
+				_logger.LogWarning("Failed login attempt from {ClientAddress}.", HttpContext.Connection.RemoteIpAddress?.ToString());
+				return Unauthorized(new ProblemDetails 
+				{ 
+					Title = InvalidCredentialsException.DefaultMessage,
+					Status = StatusCodes.Status401Unauthorized 
+				});
+			}
         }
 
         [HttpGet]
         [Route("me")]
+		[Authorize]
         [ProducesResponseType<CurrentUserResponse>(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public ActionResult<CurrentUserResponse> Me()
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var username = User.FindFirstValue(ClaimTypes.Name);
-            var role = User.FindFirstValue(ClaimTypes.Role);
+			string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+			string? username = User.FindFirstValue(ClaimTypes.Name);
+			string? role = User.FindFirstValue(ClaimTypes.Role);
 
             if (userId is null || username is null || role is null)
             {

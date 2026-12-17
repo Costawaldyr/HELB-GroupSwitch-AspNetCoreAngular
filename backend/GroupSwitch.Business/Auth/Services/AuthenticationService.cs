@@ -3,17 +3,16 @@ using GroupSwitch.Business.Auth.Interfaces;
 using GroupSwitch.Data.Entities;
 using GroupSwitch.Data.Repositories.Interfaces;
 using Microsoft.AspNetCore.Identity;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace GroupSwitch.Business.Auth.Services
 {
     public class AuthenticationService : IAuthenticationService
     {
-        private readonly IUserRepository _userRepository;
+		private static readonly string UnknownUserPasswordHash =
+			new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString());
+
+		private readonly IUserRepository _userRepository;
         private readonly IPasswordHasher<User> _passwordHasher;
 
         public AuthenticationService(IUserRepository userRepository, IPasswordHasher<User> passwordHasher)
@@ -24,21 +23,16 @@ namespace GroupSwitch.Business.Auth.Services
 
         public async Task<User> AuthenticateAsync(string username, string password, CancellationToken cancellationToken)
         {
-            var user = await _userRepository.GetByUsernameAsync(username, cancellationToken);
+			User? user = await _userRepository.GetByUsernameAsync(username, cancellationToken);
+			string passwordHash = user?.PasswordHash ?? UnknownUserPasswordHash;
+			PasswordVerificationResult verification = _passwordHasher.VerifyHashedPassword(user ?? new User(), passwordHash, password);
 
-            if (user is null)
-            {
-                throw new InvalidCredentialsException();
-            }
+			if (user is null || verification == PasswordVerificationResult.Failed)
+			{
+				throw new InvalidCredentialsException();
+			}
 
-            var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password);
-
-            if (verification == PasswordVerificationResult.Failed)
-            {
-                throw new InvalidCredentialsException();
-            }
-
-            return user;
-        }
+			return user;
+		}
     }
 }

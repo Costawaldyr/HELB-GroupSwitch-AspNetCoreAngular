@@ -12,6 +12,11 @@ namespace GroupSwitch.Data
 {
     public class GroupSwitchDbContext : DbContext
     {
+
+        private const string CapacityCheckName = "CK_StudentGroups_Capacity_Positive";
+        private const string CapacityCheckSql = "[Capacity] IS NULL OR [Capacity] > 0";
+
+
         public GroupSwitchDbContext(DbContextOptions<GroupSwitchDbContext> options) : base(options)
         {
         }
@@ -59,6 +64,13 @@ namespace GroupSwitch.Data
                 .WithMany(block => block.Groups)
                 .HasForeignKey(group => group.StudyBlockId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<StudentGroup>()
+                .HasIndex(group => new { group.StudyBlockId, group.Name })
+                .IsUnique();
+
+            modelBuilder.Entity<StudentGroup>()
+                .ToTable(table => table.HasCheckConstraint(CapacityCheckName, CapacityCheckSql));
         }
 
         private static void ConfigureAssignments(ModelBuilder modelBuilder)
