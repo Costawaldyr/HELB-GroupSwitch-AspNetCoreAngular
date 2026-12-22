@@ -1,4 +1,6 @@
-﻿using GroupSwitch.Business.Common.Guards;
+﻿using GroupSwitch.Business.Assignments.Rules;
+using GroupSwitch.Business.Common.Exceptions;
+using GroupSwitch.Business.Common.Guards;
 using GroupSwitch.Business.Users.Exceptions;
 using GroupSwitch.Business.Users.Interfaces;
 using GroupSwitch.Business.Users.Models;
@@ -8,6 +10,7 @@ using GroupSwitch.Data.Queries;
 using GroupSwitch.Data.Repositories.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using System.Collections.Generic;
+using GroupSwitch.Business.Groups.Exceptions;
 
 namespace GroupSwitch.Business.Users.Services
 {
@@ -16,15 +19,19 @@ namespace GroupSwitch.Business.Users.Services
 		private const string StudentNumberField = "student number";
 		private const string UsernameField = "username";
 		private const string EmailField = "email";
+		private const string StudyBlockField = "study block";
+
 
 		private readonly IStudentRepository _studentRepository;
 		private readonly IUserRepository _userRepository;
+		private readonly IStudentGroupRepository _studentGroupRepository;
 		private readonly IPasswordHasher<User> _passwordHasher;
 
-		public StudentService(IStudentRepository studentRepository, IUserRepository userRepository, IPasswordHasher<User> passwordHasher)
+		public StudentService(IStudentRepository studentRepository, IUserRepository userRepository, IStudentGroupRepository studentGroupRepository, IPasswordHasher<User> passwordHasher)
 		{
 			_studentRepository = studentRepository;
 			_userRepository = userRepository;
+			_studentGroupRepository = studentGroupRepository;
 			_passwordHasher = passwordHasher;
 		}
 
@@ -39,6 +46,18 @@ namespace GroupSwitch.Business.Users.Services
 			if (student is null)
 			{
 				throw new StudentNotFoundException(id);
+			}
+
+			return student;
+		}
+
+		// The JWT carries the user id; a student account without a student record is treated as unknown.
+		public async Task<Student> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+		{
+			Student? student = await _studentRepository.GetByUserIdAsync(userId, cancellationToken);
+			if (student is null)
+			{
+				throw new StudentNotFoundException(userId.ToString());
 			}
 
 			return student;
@@ -68,8 +87,11 @@ namespace GroupSwitch.Business.Users.Services
 				User = account
 			};
 
+			await AddInitialAssignmentsAsync(student, newStudent.Assignments, cancellationToken);
+
 			await _studentRepository.AddAsync(student, cancellationToken);
-			return student;
+			// Reload so the response has its assignments' study block and group navigations.
+			return await GetByIdAsync(student.Id, cancellationToken);
 		}
 
 		public async Task<Student> UpdateAsync(int id, StudentUpdate update, CancellationToken cancellationToken)
@@ -95,6 +117,34 @@ namespace GroupSwitch.Business.Users.Services
 		{
 			Student student = await GetByIdAsync(id, cancellationToken);
 			await _studentRepository.DeleteAsync(student, cancellationToken);
+		}
+
+		private async Task AddInitialAssignmentsAsync(Student student, IReadOnlyList<NewAssignment> newAssignments, CancellationToken cancellationToken)
+		{
+			HashSet<int> usedStudyBlockIds = new HashSet<int>();
+
+			foreach (NewAssignment newAssignment in newAssignments)
+			{
+				if (!usedStudyBlockIds.Add(newAssignment.StudyBlockId))
+				{
+					throw new DuplicateValueException(StudyBlockField, newAssignment.StudyBlockId.ToString());
+				}
+
+				StudentGroup? group = await _studentGroupRepository.GetByIdAsync(newAssignment.StudentGroupId, cancellationToken);
+				if (group is null)
+				{
+					throw new StudentGroupNotFoundException(newAssignment.StudentGroupId);
+				}
+
+				AssignmentRules.EnsureGroupBelongsToBlock(group, newAssignment.StudyBlockId);
+				AssignmentRules.EnsureGroupHasRoom(group);
+
+				student.Assignments.Add(new Assignment
+				{
+					StudyBlockId = newAssignment.StudyBlockId,
+					StudentGroupId = group.Id
+				});
+			}
 		}
 
 		private IEnumerable<UniqueCheck> CreateStudentChecks(string studentNumber, string username, string email)

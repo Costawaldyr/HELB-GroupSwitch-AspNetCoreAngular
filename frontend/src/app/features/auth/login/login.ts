@@ -65,7 +65,8 @@ export class Login {
   /** Only internal paths are accepted, to prevent open redirects (e.g. `//evil.com`). */
   private getRedirectUrl(): string {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    const isInternalPath = returnUrl !== null && returnUrl.startsWith('/') && !returnUrl.startsWith('//');
+    const isInternalPath =
+      returnUrl !== null && returnUrl.startsWith('/') && !returnUrl.startsWith('//');
     return isInternalPath ? returnUrl : APP_PATHS.dashboard;
   }
 

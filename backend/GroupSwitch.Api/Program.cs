@@ -1,9 +1,26 @@
 using GroupSwitch.Api.ErrorHandling;
+using GroupSwitch.Api.Extensions;
+using GroupSwitch.Business.Distribution.Interfaces;
+using GroupSwitch.Business.Distribution.Services;
+using GroupSwitch.Business.Swaps.Interfaces;
+using GroupSwitch.Business.Swaps.Services;
+using GroupSwitch.Business.Timetable.Interfaces;
+using GroupSwitch.Business.Timetable.Services;
+using GroupSwitch.Api.Hubs;
 using GroupSwitch.Api.Mapping;
 using GroupSwitch.Api.Security;
 using GroupSwitch.Api.Workers;
+using GroupSwitch.Business.Assignments.Interfaces;
+using GroupSwitch.Business.Assignments.Services;
 using GroupSwitch.Business.Auth.Interfaces;
 using GroupSwitch.Business.Auth.Services;
+using GroupSwitch.Business.FileManager.Interfaces;
+using GroupSwitch.Business.FileManager.Pdf;
+using GroupSwitch.Business.FileManager.Services;
+using GroupSwitch.Business.Groups.Interfaces;
+using GroupSwitch.Business.Groups.Services;
+using GroupSwitch.Business.Requests.Interfaces;
+using GroupSwitch.Business.Requests.Services;
 using GroupSwitch.Business.Scraping.Conversion;
 using GroupSwitch.Business.Scraping.Interfaces;
 using GroupSwitch.Business.Scraping.Models;
@@ -62,6 +79,10 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IStudentRepository, StudentRepository>();
 builder.Services.AddScoped<IStudyBlockRepository, StudyBlockRepository>();
 builder.Services.AddScoped<IStudentGroupRepository, StudentGroupRepository>();
+builder.Services.AddScoped<IVirtualCategoryRepository, VirtualCategoryRepository>();
+builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
+builder.Services.AddScoped<IChangeRequestRepository, ChangeRequestRepository>();
+
 
 // ============================================
 // REGISTER BUSINESS LAYER SERVICES
@@ -73,6 +94,14 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IStudentService, StudentService>();
 builder.Services.AddScoped<IStudyBlockService, StudyBlockService>();
 builder.Services.AddScoped<IStudentGroupService, StudentGroupService>();
+builder.Services.AddScoped<IAssignmentService,AssignmentService>();
+builder.Services.AddScoped<IChangeRequestService, ChangeRequestService>();
+builder.Services.AddScoped<ISwapService, SwapService>();
+builder.Services.AddScoped<IDistributionService, DistributionService>();
+builder.Services.AddScoped<ITimetableCheckService, TimetableCheckService>();
+builder.Services.AddScoped<GroupSwitch.Business.Requests.Interfaces.ISolutionSearchService, GroupSwitch.Business.Requests.Services.SolutionSearchService>();
+builder.Services.AddScoped<GroupSwitch.Business.Categories.Interfaces.IVirtualCategoryService, GroupSwitch.Business.Categories.Services.VirtualCategoryService>();
+builder.Services.AddScoped<IFileManagerService, FileManagerService>();
 
 // Scraping services for Hyperplanning data import
 builder.Services.Configure<HyperplanningSettings>(builder.Configuration.GetSection(HyperplanningSettings.SectionName));
@@ -82,6 +111,9 @@ builder.Services.AddScoped<IHyperplanningScraper, PlaywrightHyperplanningScraper
 builder.Services.AddScoped<IImportLogService, ImportLogService>();
 builder.Services.AddScoped<IHyperplanningImportService, HyperplanningImportService>();
 builder.Services.AddScoped<IScheduleQueryService, ScheduleQueryService>();
+
+// AI analysis of change-request reasons (administrators only): provider chosen by Ai:Mode, see Extensions/AiServiceCollectionExtensions.cs
+builder.Services.AddRequestAnalysis(builder.Configuration);
 
 // ============================================
 // REGISTER SINGLETON SERVICES
@@ -106,19 +138,29 @@ builder.Services.AddSingleton<IValidateOptions<HyperplanningSettings>, Hyperplan
 // API data transfer object mappers
 builder.Services.AddSingleton<IImportDtoMapper, ImportDtoMapper>();
 builder.Services.AddSingleton<ScheduleDtoMapper>();
+builder.Services.AddSingleton<StudentMapper>();
+builder.Services.AddSingleton<StudyBlockMapper>();
+builder.Services.AddSingleton<StudentGroupMapper>();
+builder.Services.AddSingleton<AssignmentMapper>();
+
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<StudentPdfWriter>();
+
 
 // ============================================
 // REGISTER BACKGROUND SERVICES (Hosted Services)
 // ============================================
 
 builder.Services.AddHostedService<HyperplanningImportWorker>();
+builder.Services.AddSignalR();
 
 // ============================================
 // CONFIGURE CONTROLLERS AND API DOCUMENTATION
 // ============================================
 
 // Add controllers with JSON serialization options for enum handling
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<GroupSwitch.Api.Hubs.DataChangeBroadcastFilter>())
 		.AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Add Swagger/OpenAPI documentation support
@@ -172,6 +214,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = jwtSettings.CreateSigningKey(),
         ClockSkew = TimeSpan.Zero
     };
+
+	options.Events = new JwtBearerEvents
+	{
+		// Browsers cannot set the Authorization header on a WebSocket: SignalR sends the token in the query string.
+		OnMessageReceived = context =>
+		{
+			string? accessToken = context.Request.Query["access_token"];
+			if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+			{
+				context.Token = accessToken;
+			}
+
+			return Task.CompletedTask;
+		}
+	};
 });
 
 // Configure authorization policies for role-based access control
@@ -217,10 +274,10 @@ builder.Services.AddProblemDetails();
 // Configure CORS policy for frontend communication
 builder.Services.AddCors(options =>
 {
-	options.AddPolicy(CorsSettings.FrontendPolicyName, policy =>
-		policy.WithOrigins(allowedOrigins)
-			.WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete)
-			.WithHeaders(HeaderNames.ContentType, HeaderNames.Authorization));
+	options.AddPolicy(CorsSettings.FrontendPolicyName, policy => policy.WithOrigins(allowedOrigins)
+		.WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete)
+		.WithHeaders(HeaderNames.ContentType, HeaderNames.Authorization, "x-signalr-user-agent", "X-Requested-With")
+		.AllowCredentials());
 });
 
 // ============================================
@@ -253,6 +310,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// Add basic security headers to every response
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.Append("X-Frame-Options", "DENY");
+    await next();
+});
+
 // Add middleware components in proper order
 app.UseHttpsRedirection();
 app.UseCors(CorsSettings.FrontendPolicyName);
@@ -263,6 +328,8 @@ app.UseAuthorization();
 
 // Map controller routes
 app.MapControllers();
+
+app.MapHub<NotificationsHub>("/hubs/notifications");
 
 // Start the application
 app.Run();

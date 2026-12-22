@@ -1,0 +1,81 @@
+﻿<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Import log</h1>
+      <p>History of Hyperplanning synchronizations (the last 10) and their detailed log.</p>
+    </div>
+    <button type="button" class="btn" [disabled]="isLoading()" (click)="loadRuns()">Refresh</button>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  @if (hasRunningImport()) {
+    <p class="notice" role="status">An import is running: this page refreshes every 5 seconds.</p>
+  }
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="table">
+        <caption class="visually-hidden">Latest Hyperplanning imports</caption>
+        <thead>
+          <tr>
+            <th scope="col">No.</th>
+            <th scope="col">Start</th>
+            <th scope="col">Scope</th>
+            <th scope="col">Status</th>
+            <th scope="col">Cohorts</th>
+            <th scope="col">Sessions</th>
+            <th scope="col">Weeks OK / rejected</th>
+            <th scope="col">Duration</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of runs(); track run.id) {
+            <tr [class.is-selected]="run.id === selectedRunId()">
+              <td>{{ run.id }}</td>
+              <td>{{ run.startedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td>{{ scopeOf(run) }}</td>
+              <td><span class="pill" [class]="statusPill(run.status)">{{ statusLabel(run.status) }}</span></td>
+              <td>{{ run.groupsImported }}</td>
+              <td>{{ run.sessionsImported }}</td>
+              <td>{{ run.successfulWeeks }} / {{ run.rejectedWeeks }}</td>
+              <td>{{ durationOf(run) }}</td>
+              <td class="actions">
+                <button type="button" class="link-action" (click)="select(run)">View log</button>
+                @if (isRunning(run)) {
+                  <button type="button" class="link-action is-danger" (click)="cancel(run)">Cancel</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="empty-state">No imports yet. Use "Synchronize" in the top bar.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  @if (details(); as current) {
+    <div class="card journal">
+      <div class="card-header">
+        <h2>Log of import no. {{ current.run.id }}</h2>
+      </div>
+      <ol class="journal-list">
+        @for (entry of current.log; track $index) {
+          <li [class.is-error]="entry.level === 'Error'">
+            <time>{{ entry.moment | date: 'HH:mm:ss' }}</time>
+            <span class="level">{{ entry.level }}</span>
+            <span class="message">{{ entry.message }}</span>
+          </li>
+        } @empty {
+          <li class="empty-state">No log lines.</li>
+        }
+      </ol>
+    </div>
+  }
+</section>

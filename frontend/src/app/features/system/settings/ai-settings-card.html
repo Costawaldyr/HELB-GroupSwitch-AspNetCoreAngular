@@ -1,0 +1,78 @@
+<section class="card ai-card" aria-labelledby="ai-settings-title">
+  <header class="card-header"><h2 id="ai-settings-title">AI analysis provider</h2></header>
+  <p class="card-hint">
+    Used by « Analyze request » to read the free-text reason. The AI never approves a request and never decides about
+    capacity or timetables. Changes apply immediately, without restarting the API.
+  </p>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+
+  @if (settings(); as current) {
+    <form class="settings-form" (submit)="$event.preventDefault(); save()">
+      <label class="field">
+        <span>Provider</span>
+        <select [value]="provider()" (change)="onProvider($event)">
+          @for (name of current.availableProviders; track name) {
+            <option [value]="name" [selected]="name === provider()">
+              {{ name === 'Groq' ? 'Groq (real AI)' : 'Fake (simulated, no key)' }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Model</span>
+        <input type="text" maxlength="100" [value]="model()" (input)="onModel($event)" placeholder="e.g. openai/gpt-oss-20b" />
+      </label>
+
+      <label class="field">
+        <span>API key</span>
+        <input
+          type="password"
+          autocomplete="off"
+          maxlength="200"
+          [value]="apiKey()"
+          (input)="onKey($event)"
+          [placeholder]="current.hasApiKey ? 'Leave empty to keep the current key' : 'gsk_…'"
+        />
+      </label>
+
+      <div class="key-state">
+        @if (current.hasApiKey) {
+          Current key: <code>{{ current.maskedApiKey }}</code>
+          ({{ current.keySource === 'Stored' ? 'saved here, encrypted' : 'from the server configuration' }})
+        } @else {
+          No API key yet.
+        }
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" [disabled]="isBusy()">Save</button>
+        <button type="button" class="btn" [disabled]="isBusy()" (click)="test()">Test connection</button>
+        <button type="button" class="btn" [disabled]="isBusy() || !current.isStored" (click)="reset()">
+          Remove saved settings
+        </button>
+      </div>
+    </form>
+
+    @if (testResult(); as result) {
+      <p class="notice" [class.notice-success]="result.success" [class.notice-error]="!result.success" role="status">
+        {{ result.success ? 'OK' : 'Failed' }} — {{ result.provider }} / {{ result.model }} ·
+        {{ result.durationMilliseconds }} ms · {{ result.message }}
+      </p>
+    }
+
+    <p class="card-note">
+      A Groq key starts with <code>gsk_</code> and is created at console.groq.com/keys. The key is encrypted in a file
+      outside the project, is never shown again and never reaches Git. Only the free-text reason is sent to the
+      provider, without any name or identifier.
+    </p>
+  } @else if (!errorMessage()) {
+    <p class="empty-state">Loading…</p>
+  }
+</section>

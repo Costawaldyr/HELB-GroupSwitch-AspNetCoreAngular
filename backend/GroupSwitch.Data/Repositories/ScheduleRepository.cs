@@ -17,7 +17,7 @@ namespace GroupSwitch.Data.Repositories
         }
 
         public async Task<int> ReplaceWeekAsync(
-            string groupName,
+            string blockName,
             string academicYear,
             int week,
             IEnumerable<ScheduledSession> sessions,
@@ -39,7 +39,7 @@ namespace GroupSwitch.Data.Repositories
 
             try
             {
-                return await ReplaceInTransactionAsync(groupName, academicYear, week, newSessions, importRunId, retrievedAtUtc, cancellationToken);
+                return await ReplaceInTransactionAsync(blockName, academicYear, week, newSessions, importRunId, retrievedAtUtc, cancellationToken);
             }
             catch
             {
@@ -49,7 +49,7 @@ namespace GroupSwitch.Data.Repositories
         }
 
         private async Task<int> ReplaceInTransactionAsync(
-            string groupName,
+            string blockName,
             string academicYear,
             int week,
             List<ScheduledSession> newSessions,
@@ -59,11 +59,12 @@ namespace GroupSwitch.Data.Repositories
         {
             using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-            var group = await FindOrCreateGroupAsync(groupName, cancellationToken);
+            var block = await FindOrCreateBlockAsync(blockName, cancellationToken);
+            var groups = await LoadGroupsByNameAsync(block, cancellationToken);
             var activities = await LoadActivitiesByTitleAsync(cancellationToken);
 
             await _dbContext.ScheduledSessions
-                .Where(session => session.StudentGroupId == group.Id
+                .Where(session => session.StudyBlockId == block.Id
                     && session.AcademicYear == academicYear
                     && session.WeekNumber == week)
                 .ExecuteDeleteAsync(cancellationToken);
@@ -71,12 +72,13 @@ namespace GroupSwitch.Data.Repositories
             foreach (var session in newSessions)
             {
                 session.Activity = ActivityFor(TitleOf(session), activities);
-                session.StudentGroup = group;
+                session.StudentGroup = GroupFor(block, session.StudentGroup, groups);
+                session.StudyBlock = block;
                 session.AcademicYear = academicYear;
             }
 
             _dbContext.ScheduledSessions.AddRange(newSessions);
-            await SaveCoverageAsync(group, academicYear, week, newSessions.Count, importRunId, retrievedAtUtc, cancellationToken);
+            await SaveCoverageAsync(block, academicYear, week, newSessions.Count, importRunId, retrievedAtUtc, cancellationToken);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
@@ -84,43 +86,64 @@ namespace GroupSwitch.Data.Repositories
             return newSessions.Count;
         }
 
-        public Task<bool> HasGroupAsync(string groupName, CancellationToken cancellationToken = default)
+        public Task<bool> HasBlockAsync(string blockName, CancellationToken cancellationToken = default)
         {
-            return _dbContext.StudentGroups.AnyAsync(group => group.Name == groupName, cancellationToken);
+            return _dbContext.StudyBlocks.AnyAsync(block => block.Name == blockName, cancellationToken);
+        }
+
+        public Task<bool> IsBlockAssignedToUserAsync(Guid userId, string blockName, CancellationToken cancellationToken = default)
+        {
+            return _dbContext.Assignments.AnyAsync(
+                assignment => assignment.Student!.UserId == userId && assignment.StudyBlock!.Name == blockName,
+                cancellationToken);
         }
 
         public async Task<IReadOnlyList<ScheduledSession>> GetSessionsAsync(
-            string groupName,
+            string blockName,
             string academicYear,
             int firstWeek,
             int lastWeek,
             CancellationToken cancellationToken = default)
         {
-            return await _dbContext.StudentGroups
-                .Where(group => group.Name == groupName)
-                .SelectMany(group => group.Sessions)
-                .Where(session => session.AcademicYear == academicYear
+            return await _dbContext.ScheduledSessions
+                .Where(session => session.StudyBlock!.Name == blockName
+                    && session.AcademicYear == academicYear
                     && session.WeekNumber >= firstWeek
                     && session.WeekNumber <= lastWeek)
+                .Include(session => session.Activity)
+                .Include(session => session.StudentGroup)
+                .OrderBy(session => session.Start)
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<ScheduledSession>> GetSessionsByBlockIdAsync(int studyBlockId, CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.ScheduledSessions
+                .Where(session => session.StudyBlockId == studyBlockId)
                 .Include(session => session.Activity)
                 .OrderBy(session => session.Start)
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<ScheduleCoverage>> GetCoveragesByBlockIdAsync(int studyBlockId, CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.ScheduleCoverages
+                .Where(coverage => coverage.StudyBlockId == studyBlockId)
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<ScheduleCoverage>> GetCoveragesAsync(
-            string groupName,
+            string blockName,
             string academicYear,
             int firstWeek,
             int lastWeek,
             CancellationToken cancellationToken = default)
         {
-            var groupIds = _dbContext.StudentGroups
-                .Where(group => group.Name == groupName)
-                .Select(group => group.Id);
-
             return await _dbContext.ScheduleCoverages
-                .Where(coverage => groupIds.Contains(coverage.StudentGroupId)
+                .Where(coverage => coverage.StudyBlock!.Name == blockName
                     && coverage.AcademicYear == academicYear
                     && coverage.WeekNumber >= firstWeek
                     && coverage.WeekNumber <= lastWeek)
@@ -130,7 +153,7 @@ namespace GroupSwitch.Data.Repositories
         }
 
         private async Task SaveCoverageAsync(
-            StudentGroup group,
+            StudyBlock block,
             string academicYear,
             int week,
             int sessionCount,
@@ -139,7 +162,7 @@ namespace GroupSwitch.Data.Repositories
             CancellationToken cancellationToken)
         {
             var coverage = await _dbContext.ScheduleCoverages
-                .FirstOrDefaultAsync(existing => existing.StudentGroupId == group.Id
+                .FirstOrDefaultAsync(existing => existing.StudyBlockId == block.Id
                     && existing.AcademicYear == academicYear
                     && existing.WeekNumber == week, cancellationToken);
 
@@ -147,7 +170,7 @@ namespace GroupSwitch.Data.Repositories
             {
                 coverage = new ScheduleCoverage
                 {
-                    StudentGroup = group,
+                    StudyBlock = block,
                     AcademicYear = academicYear,
                     WeekNumber = week
                 };
@@ -159,21 +182,47 @@ namespace GroupSwitch.Data.Repositories
             coverage.LastImportRunId = importRunId;
         }
 
-        private async Task<StudentGroup> FindOrCreateGroupAsync(string groupName, CancellationToken cancellationToken)
+        private async Task<StudyBlock> FindOrCreateBlockAsync(string blockName, CancellationToken cancellationToken)
         {
-            var existing = await _dbContext.StudentGroups
-                .FirstOrDefaultAsync(group => group.Name == groupName, cancellationToken);
+            var existing = await _dbContext.StudyBlocks
+                .FirstOrDefaultAsync(block => block.Name == blockName, cancellationToken);
 
             if (existing is not null)
             {
                 return existing;
             }
 
-            var created = new StudentGroup { Name = groupName };
-            _dbContext.StudentGroups.Add(created);
+            var created = new StudyBlock { Name = blockName };
+            _dbContext.StudyBlocks.Add(created);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             return created;
+        }
+
+        private async Task<Dictionary<string, StudentGroup>> LoadGroupsByNameAsync(StudyBlock block, CancellationToken cancellationToken)
+        {
+            var groups = await _dbContext.StudentGroups
+                .Where(group => group.StudyBlockId == block.Id)
+                .ToListAsync(cancellationToken);
+
+            return groups.ToDictionary(group => group.Name, StringComparer.OrdinalIgnoreCase);
+        }
+
+        // The builder only knows the sub-group name; here it becomes the real group of the block (created when new).
+        private StudentGroup? GroupFor(StudyBlock block, StudentGroup? parsedGroup, Dictionary<string, StudentGroup> groups)
+        {
+            if (parsedGroup is null)
+            {
+                return null;
+            }
+
+            if (!groups.TryGetValue(parsedGroup.Name, out var group))
+            {
+                group = new StudentGroup { Name = parsedGroup.Name, StudyBlock = block };
+                groups[parsedGroup.Name] = group;
+            }
+
+            return group;
         }
 
         private async Task<Dictionary<string, Activity>> LoadActivitiesByTitleAsync(CancellationToken cancellationToken)

@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using GroupSwitch.Business.Scraping.Interfaces;
 using GroupSwitch.Business.Scraping.Models;
 using GroupSwitch.Business.Scraping.Parsing;
@@ -9,10 +11,10 @@ namespace GroupSwitch.Business.Scraping.Retrieval
 {
     public class PlaywrightHyperplanningScraper : IHyperplanningScraper
     {
-        private const string GroupNotDisplayedMessage = "Le groupe affiché ne correspond pas au groupe demandé.";
-        private const string UnreadableWeekMessage = "La semaine affichée est illisible.";
-        private const string WeekNotInCalendarMessage = "La semaine n'existe pas dans le calendrier.";
-        private const string WeekNotDisplayedFormat = "La semaine affichée ({0}) ne correspond pas à la semaine demandée.";
+        private const string GroupNotDisplayedMessage = "The displayed group does not match the requested group.";
+        private const string UnreadableWeekMessage = "The displayed week is unreadable.";
+        private const string WeekNotInCalendarMessage = "The week does not exist in the calendar.";
+        private const string WeekNotDisplayedFormat = "The displayed week ({0}) does not match the requested week.";
         private const char LineSeparator = '\n';
 
         private readonly ResponseClassifier _classifier = new();
@@ -43,12 +45,50 @@ namespace GroupSwitch.Business.Scraping.Retrieval
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var sortedWeeks = weeks.Distinct().OrderBy(week => week).ToList();
+            var pendingGroups = new ConcurrentQueue<string>(groupNames);
+            var results = Channel.CreateUnbounded<WeekRetrieval>();
 
             using var playwright = await Playwright.CreateAsync();
             await using var browser = await LaunchBrowserAsync(playwright);
+
+            // Each worker owns its own page, so a response is always read by the page that asked for it.
+            var pageCount = Math.Min(_settings.ParallelPages, Math.Max(1, pendingGroups.Count));
+
+            // Stops the workers when the caller stops reading (cancelled import, too many failed groups).
+            using var workersCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var workers = Enumerable.Range(0, pageCount)
+                .Select(_ => ScrapeWithOwnPageAsync(browser, pendingGroups, sortedWeeks, results.Writer, workersCancellation.Token))
+                .ToList();
+            var allWorkers = Task.WhenAll(workers);
+
+            _ = allWorkers.ContinueWith(
+                finished => results.Writer.TryComplete(finished.Exception?.GetBaseException()),
+                TaskScheduler.Default);
+
+            try
+            {
+                await foreach (var retrieval in results.Reader.ReadAllAsync(cancellationToken))
+                {
+                    yield return retrieval;
+                }
+            }
+            finally
+            {
+                workersCancellation.Cancel();
+                await Task.WhenAny(allWorkers);
+            }
+        }
+
+        private async Task ScrapeWithOwnPageAsync(
+            IBrowser browser,
+            ConcurrentQueue<string> pendingGroups,
+            IReadOnlyList<int> sortedWeeks,
+            ChannelWriter<WeekRetrieval> results,
+            CancellationToken cancellationToken)
+        {
             var hyperplanningPage = await OpenReadyPageAsync(browser, cancellationToken);
 
-            foreach (var groupName in groupNames)
+            while (pendingGroups.TryDequeue(out var groupName))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -68,7 +108,7 @@ namespace GroupSwitch.Business.Scraping.Retrieval
 
                 foreach (var retrieval in retrievals)
                 {
-                    yield return retrieval;
+                    await results.WriteAsync(retrieval, cancellationToken);
                 }
             }
         }
@@ -143,7 +183,10 @@ namespace GroupSwitch.Business.Scraping.Retrieval
 
             var retrievals = new List<WeekRetrieval>();
 
-            foreach (var week in weeks)
+            // Weeks not published yet are skipped: their coverage stays unknown instead of being reported as failures.
+            var publishedWeeks = await hyperplanningPage.PublishedWeeksAsync(weeks);
+
+            foreach (var week in publishedWeeks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 

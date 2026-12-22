@@ -1,4 +1,5 @@
 ﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities.Enums;
 using GroupSwitch.Data.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -42,6 +43,22 @@ namespace GroupSwitch.Tests.UserTest
 		public Task AddAsync(User user, CancellationToken cancellationToken)
 		{
 			_users.Add(user);
+			return Task.CompletedTask;
+		}
+
+		public Task<int> CountByRoleAsync(UserRole role, CancellationToken cancellationToken)
+		{
+			return Task.FromResult(_users.Count(user => user.Role == role));
+		}
+
+		public Task SaveChangesAsync(CancellationToken cancellationToken)
+		{
+			return Task.CompletedTask;
+		}
+
+		public Task DeleteAsync(User user, CancellationToken cancellationToken)
+		{
+			_users.Remove(user);
 			return Task.CompletedTask;
 		}
 	}

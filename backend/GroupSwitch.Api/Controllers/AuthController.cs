@@ -1,5 +1,4 @@
-﻿using GroupSwitch.Api.Dto;
-using GroupSwitch.Api.Security;
+﻿using GroupSwitch.Api.Security;
 using GroupSwitch.Business.Auth.Exceptions;
 using GroupSwitch.Business.Auth.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using GroupSwitch.Api.Dto.Auth;
 
 namespace GroupSwitch.Api.Controllers
 {

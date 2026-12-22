@@ -6,6 +6,7 @@
         public const int Teacher = 1;
         public const int Room = 3;
         public const int Remark = 5;
+        public const int SubGroup = 14;
         public const string Separator = ", ";
     }
 }

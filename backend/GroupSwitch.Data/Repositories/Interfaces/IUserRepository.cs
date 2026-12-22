@@ -1,4 +1,5 @@
 ﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,5 +15,8 @@ namespace GroupSwitch.Data.Repositories.Interfaces
         Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken);
         Task AddAsync(User user, CancellationToken cancellationToken);
         Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+        Task<int> CountByRoleAsync(UserRole role, CancellationToken cancellationToken);
+        Task SaveChangesAsync(CancellationToken cancellationToken);
+        Task DeleteAsync(User user, CancellationToken cancellationToken);
     }
 }

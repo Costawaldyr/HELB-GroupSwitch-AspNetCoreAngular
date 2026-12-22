@@ -1,20 +1,20 @@
 ﻿using GroupSwitch.Data.Entities.Enums;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using System.Threading.Tasks;
+using Xunit;
 
 namespace GroupSwitch.Tests.Api
 {
 	public class AuthorizationTests : IClassFixture<GroupSwitchApiFactory>
 	{
 		private const string MeRoute = "/api/auth/me";
-		private const string UsersRoute = "/api/users";
+		private const string AdminsRoute = "/api/admins";
 		private const string BearerScheme = "Bearer";
+		private const string DefaultPassword = "Password123!";
+		private const string EmailDomain = "test.local";
 
 		private readonly HttpClient _client;
 		private readonly TestTokens _tokens;
@@ -26,77 +26,77 @@ namespace GroupSwitch.Tests.Api
 		}
 
 		[Fact]
-		public async Task Method_Should_Return401_When_NoTokenIsSent()
+		public async Task Me_Should_Return401_When_NoTokenIsSent()
 		{
-			var response = await _client.GetAsync(MeRoute);
+			HttpResponseMessage response = await _client.GetAsync(MeRoute);
 
 			Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task Method_Should_Return200_When_TokenIsValid()
+		public async Task Me_Should_Return200_When_TokenIsValid()
 		{
 			UseToken(_tokens.CreateValidToken(UserRole.Student));
 
-			var response = await _client.GetAsync(MeRoute);
+			HttpResponseMessage response = await _client.GetAsync(MeRoute);
 
 			Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task Method_Should_Return401_When_TokenIsExpired()
+		public async Task Me_Should_Return401_When_TokenIsExpired()
 		{
 			UseToken(_tokens.CreateExpiredToken(UserRole.Student));
 
-			var response = await _client.GetAsync(MeRoute);
+			HttpResponseMessage response = await _client.GetAsync(MeRoute);
 
 			Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task Method_Should_Return401_When_TokenIsSignedWithForeignKey()
+		public async Task Me_Should_Return401_When_TokenIsSignedWithForeignKey()
 		{
 			UseToken(_tokens.CreateTokenSignedWithForeignKey(UserRole.Admin));
 
-			var response = await _client.GetAsync(MeRoute);
+			HttpResponseMessage response = await _client.GetAsync(MeRoute);
 
 			Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task CreateUser_Should_Return401_When_RoleClaimIsTampered()
+		public async Task CreateAdmin_Should_Return401_When_RoleClaimIsTampered()
 		{
 			UseToken(_tokens.CreateStudentTokenTamperedToAdmin());
 
-			var response = await _client.PostAsJsonAsync(UsersRoute, CreateUserBody("tampered", UserRole.Admin));
+			HttpResponseMessage response = await _client.PostAsJsonAsync(AdminsRoute, CreateAdminBody("tampered"));
 
 			Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task CreateUser_Should_Return403_When_CallerIsStudent()
+		public async Task CreateAdmin_Should_Return403_When_CallerIsStudent()
 		{
 			UseToken(_tokens.CreateValidToken(UserRole.Student));
 
-			var response = await _client.PostAsJsonAsync(UsersRoute, CreateUserBody("student-attempt", UserRole.Admin));
+			HttpResponseMessage response = await _client.PostAsJsonAsync(AdminsRoute, CreateAdminBody("student-attempt"));
 
 			Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task CreateUser_Should_Return201_When_CallerIsAdmin()
+		public async Task CreateAdmin_Should_Return201_When_CallerIsAdmin()
 		{
 			UseToken(_tokens.CreateValidToken(UserRole.Admin));
 
-			var response = await _client.PostAsJsonAsync(UsersRoute, CreateUserBody("new-student", UserRole.Student));
+			HttpResponseMessage response = await _client.PostAsJsonAsync(AdminsRoute, CreateAdminBody("new-admin"));
 
 			Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 		}
 
 		[Fact]
-		public async Task CreateUser_Should_Return401_When_NoTokenIsSent()
+		public async Task CreateAdmin_Should_Return401_When_NoTokenIsSent()
 		{
-			var response = await _client.PostAsJsonAsync(UsersRoute, CreateUserBody("anonymous", UserRole.Admin));
+			HttpResponseMessage response = await _client.PostAsJsonAsync(AdminsRoute, CreateAdminBody("anonymous"));
 
 			Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 		}
@@ -106,16 +106,15 @@ namespace GroupSwitch.Tests.Api
 			_client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(BearerScheme, token);
 		}
 
-		private static object CreateUserBody(string username, UserRole role)
+		private static object CreateAdminBody(string username)
 		{
 			return new
 			{
 				username,
-				email = $"{username}@test.local",
+				email = $"{username}@{EmailDomain}",
 				firstName = "Test",
-				lastName = "User",
-				password = "Password123!",
-				role = role.ToString()
+				lastName = "Admin",
+				password = DefaultPassword
 			};
 		}
 	}

@@ -1,0 +1,89 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Virtual categories</h1>
+      <p>Administrative or pedagogical characteristics of students. They never replace real assignments.</p>
+    </div>
+  </header>
+
+  <p class="notice">
+    Managed by administrators only and never exposed to students. They describe students without replacing real
+    assignments.
+  </p>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  <section class="card">
+    <header class="card-header"><h2>New category</h2></header>
+    <form class="create-form" (submit)="$event.preventDefault(); create()">
+      <label class="field">
+        <span>Code</span>
+        <input type="text" maxlength="20" placeholder="e.g. WORKING" [value]="newCode()" (input)="onInput('code', $event)" />
+      </label>
+      <label class="field">
+        <span>Name</span>
+        <input type="text" maxlength="100" placeholder="e.g. Working student" [value]="newName()" (input)="onInput('name', $event)" />
+      </label>
+      <button type="submit" class="btn btn-primary" [disabled]="!canCreate()">Add</button>
+    </form>
+    <p class="card-note">The code is the value used in the « Categories » column of etudiants.csv.</p>
+    <p class="card-note">Examples — click one to fill the form:</p>
+    <ul class="examples">
+      @for (example of examples; track example.code) {
+        <li>
+          <button type="button" class="btn btn-small" (click)="useExample(example)">
+            <strong>{{ example.code }}</strong> · {{ example.name }}
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <header class="card-header"><h2>Categories</h2></header>
+    @if (isLoading()) {
+      <p class="empty-state">Loading categories…</p>
+    } @else if (categories().length === 0) {
+      <p class="empty-state">No category yet. Create one above or import etudiants.csv.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col">Description</th>
+              <th scope="col">Students</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (category of categories(); track category.id) {
+              <tr>
+                <td><span class="pill">{{ category.code }}</span></td>
+                <td>
+                  @if (editingId() === category.id) {
+                    <input type="text" maxlength="100" [value]="editingName()" (input)="onInput('edit', $event)" aria-label="Category name" />
+                  } @else {
+                    {{ category.name }}
+                  }
+                </td>
+                <td>{{ category.studentCount }}</td>
+                <td class="actions">
+                  @if (editingId() === category.id) {
+                    <button type="button" class="btn btn-small btn-primary" (click)="saveEdit(category)">Save</button>
+                    <button type="button" class="btn btn-small" (click)="cancelEdit()">Cancel</button>
+                  } @else {
+                    <button type="button" class="link-action" [attr.aria-label]="'Rename ' + category.code" (click)="startEdit(category)">Rename</button>
+                    <button type="button" class="link-action is-danger" [attr.aria-label]="'Delete ' + category.code" [disabled]="category.studentCount > 0" (click)="remove(category)">Delete</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>

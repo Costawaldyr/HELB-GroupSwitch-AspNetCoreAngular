@@ -1,0 +1,260 @@
+@if (request(); as current) {
+  <section class="page">
+    <header class="page-header">
+      <div>
+        <h1>Request #{{ current.id }} — {{ current.studentName }}</h1>
+        <p>{{ current.blockName }} · created on {{ current.createdAtUtc | date: 'dd/MM/yyyy HH:mm' }}</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn" [routerLink]="paths.requests">Back to requests</a>
+        <button type="button" class="btn" [disabled]="isSaving()" (click)="decide('reject')">Reject</button>
+        <button type="button" class="btn btn-primary" [disabled]="isSaving()" (click)="decide('approve')">
+          Approve
+        </button>
+      </div>
+    </header>
+
+    @if (errorMessage(); as message) {
+      <p class="notice notice-error" role="alert">{{ message }}</p>
+    }
+
+    <div class="detail-layout">
+      <div class="detail-top">
+        <section class="card" aria-labelledby="information-title">
+          <header class="card-header">
+            <h2 id="information-title">Information</h2>
+            <span class="status status-pending">Pending</span>
+          </header>
+          <dl class="facts info-grid">
+            <div>
+              <dt>Student</dt>
+              <dd>{{ current.studentName }}{{ current.studentNumber ? ' · ' + current.studentNumber : '' }}</dd>
+            </div>
+            <div>
+              <dt>Block</dt>
+              <dd><span class="pill">{{ current.blockName }}</span></dd>
+            </div>
+            <div>
+              <dt>Current → requested assignment</dt>
+              <dd class="change">
+                <span class="pill">{{ current.fromGroupName }}</span>
+                <span class="pill pill-blue">{{ current.toGroupName }}</span>
+              </dd>
+            </div>
+          </dl>
+          <div class="reason">
+            <p class="label">Free-text reason</p>
+            <p class="quote">“{{ current.reason }}”</p>
+          </div>
+          <p class="card-hint">
+            On approval, the server rechecks the assignment, the capacity and the schedule. The
+            student's other assignments remain unchanged.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="ai-analysis-title">
+          <header class="card-header">
+            <h2 id="ai-analysis-title">Request analysis</h2>
+            <button type="button" class="btn btn-small btn-primary" [disabled]="isAnalyzing()" (click)="analyze()">
+              {{ isAnalyzing() ? 'Analyzing…' : 'Analyze request' }}
+            </button>
+          </header>
+          <p class="card-hint">
+            The timetable check is computed by the server from the imported Hyperplanning timetables. The AI only
+            reads the free-text reason (sent without any name or identifier); it never approves a request and never
+            decides about overlaps or capacity.
+          </p>
+
+          <h3 class="section-title">AI analysis of the reason</h3>
+
+          @if (analysisError(); as message) {
+            <p class="notice notice-error" role="alert">{{ message }}</p>
+          }
+
+          @if (analysis(); as result) {
+            <div>
+              <p class="label">Summary</p>
+              <p class="text">{{ result.summary }}</p>
+            </div>
+
+            <div class="analysis-grid">
+              <section class="analysis-box">
+                <h4 class="label">Preferences</h4>
+                <ul class="analysis-list">
+                  @for (item of result.preferences; track item) { <li>{{ item }}</li> } @empty { <li>None stated</li> }
+                </ul>
+              </section>
+              <section class="analysis-box">
+                <h4 class="label">Mandatory constraints</h4>
+                <ul class="analysis-list">
+                  @for (item of result.mandatoryConstraints; track item) { <li>{{ item }}</li> } @empty { <li>None stated</li> }
+                </ul>
+              </section>
+              <section class="analysis-box">
+                <h4 class="label">Activities mentioned</h4>
+                <ul class="analysis-list">
+                  @for (item of result.mentionedActivities; track item) { <li>{{ item }}</li> } @empty { <li>None</li> }
+                </ul>
+              </section>
+            </div>
+
+            <div class="analysis-columns">
+              <section>
+                <h4 class="label">Points to verify</h4>
+                <ul class="analysis-list to-check">
+                  @for (item of result.pointsToVerify; track item) { <li>{{ item }}</li> } @empty { <li>None</li> }
+                </ul>
+              </section>
+              <section>
+                <h4 class="label">Missing information</h4>
+                <ul class="analysis-list to-check">
+                  @for (item of result.missingInformation; track item) { <li>{{ item }}</li> } @empty { <li>None</li> }
+                </ul>
+              </section>
+            </div>
+          } @else if (!isAnalyzing() && !analysisError()) {
+            <p class="empty-state">No analysis yet. Use “Analyze request” to read the reason.</p>
+          }
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="timetable-title">
+        <header class="card-header"><h2 id="timetable-title">Timetable check</h2></header>
+        <p class="card-note">Search and checks are done by the backend (C#). The AI does not decide.</p>
+
+        @if (timetableError(); as message) {
+          <p class="notice notice-error" role="alert">{{ message }}</p>
+        }
+
+        @if (timetable(); as result) {
+          <p class="card-hint">
+            Compared with the other blocks of the student:
+            {{ result.otherBlockNames.length > 0 ? result.otherBlockNames.join(', ') : 'none' }}.
+            Only sessions specific to a group are compared, since whole-promotion sessions do not change with the group.
+          </p>
+
+          <p class="notice" role="status">
+            <strong>Comparison (computed, not AI):</strong> {{ timetableComparison(result) }}
+          </p>
+
+          <div class="group-tabs" role="tablist" aria-label="Group to display">
+            @for (option of [{ key: 'target', label: 'Requested group', group: result.target }, { key: 'current', label: 'Current group', group: result.current }]; track option.key) {
+              <button
+                type="button"
+                role="tab"
+                class="group-tab"
+                [class.is-active]="shownGroup() === option.key"
+                [attr.aria-selected]="shownGroup() === option.key"
+                (click)="selectGroup(option.key === 'target' ? 'target' : 'current')"
+              >
+                {{ option.label }} {{ option.group.groupName }}
+                <span class="status-chip" [class]="'status-chip status-' + option.group.check.status">
+                  {{ option.group.check.overlapCount > 0 ? option.group.check.overlapCount + ' overlap(s)' : timetableLabels[option.group.check.status] }}
+                </span>
+              </button>
+            }
+          </div>
+
+          @if (shownGroupTimetable(); as group) {
+            <p class="card-hint">{{ group.check.message }}</p>
+
+            @if (group.check.overlaps.length > 0) {
+              <div class="week-bar">
+                <button type="button" class="btn btn-small" [disabled]="shownWeekIndex() === 0" (click)="moveWeek(-1)">
+                  ← Previous week with overlap
+                </button>
+                <strong>
+                  Week of {{ shownWeekStart() | date: 'dd/MM/yyyy' }}
+                  <span class="week-count">({{ shownWeekIndex() + 1 }} / {{ overlapWeeks().length }})</span>
+                </strong>
+                <button type="button" class="btn btn-small" [disabled]="shownWeekIndex() >= overlapWeeks().length - 1" (click)="moveWeek(1)">
+                  Next week with overlap →
+                </button>
+              </div>
+
+              <ul class="calendar-legend">
+                <li><i class="swatch"></i>Session in conflict (both sessions of each overlap are shown in red, side by side)</li>
+              </ul>
+
+              <div class="calendar-wrap">
+                <app-timetable [sessions]="weekSessions()" />
+              </div>
+
+              @if (group.check.overlapCount > group.check.overlaps.length) {
+                <p class="card-hint">Showing {{ group.check.overlaps.length }} of {{ group.check.overlapCount }} overlaps.</p>
+              }
+            }
+
+            @if (group.check.unverifiedWeeks.length > 0) {
+              <p class="card-hint">
+                Not verified:
+                @for (week of group.check.unverifiedWeeks; track $index) {
+                  {{ week.blockName }} week {{ week.weekNumber }}{{ $last ? '.' : ', ' }}
+                }
+              </p>
+            }
+          }
+        } @else if (!timetableError()) {
+          <p class="empty-state">Not checked yet. Use “Analyze request” to run the timetable check.</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="solutions-title">
+        <header class="card-header"><h2 id="solutions-title">Candidate solutions</h2></header>
+        <p class="card-note">
+          Direct moves and swap cycles are found and timetable-checked by the backend (C#). Compatibility shown below
+          is always the computed timetable result — the AI explanation is informational only and never decides it.
+        </p>
+
+        @if (solutionsError(); as message) {
+          <p class="notice notice-error" role="alert">{{ message }}</p>
+        }
+
+        @if (solutions(); as result) {
+          @if (result.candidates.length > 0) {
+            <ul class="solutions-list">
+              @for (candidate of result.candidates; track $index) {
+                <li class="solution-item">
+                  <div class="solution-header">
+                    <span class="pill">{{ candidate.kind === 'SwapCycle' ? 'Swap cycle' : 'Direct move' }}</span>
+                    <span class="status-chip" [class]="'status-chip status-' + candidate.overallTimetableStatus">
+                      {{ candidate.presentedAsCompatible ? 'Compatible (computed)' : 'Conflict (computed)' }}
+                    </span>
+                  </div>
+
+                  <ul class="analysis-list">
+                    @for (move of candidate.moves; track $index) {
+                      <li>
+                        {{ move.studentName }}: <span class="pill">{{ move.fromGroupName }}</span> →
+                        <span class="pill pill-blue">{{ move.toGroupName }}</span>
+                        ({{ move.timetableStatus }})
+                      </li>
+                    }
+                  </ul>
+
+                  <p class="card-hint">{{ candidate.explanation }}</p>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">No candidate solution found for this request.</p>
+          }
+        } @else if (!solutionsError() && !isSearchingSolutions()) {
+          <p class="empty-state">Not searched yet. Use “Analyze request” to search candidate solutions.</p>
+        } @else if (isSearchingSolutions()) {
+          <p class="empty-state">Searching candidate solutions…</p>
+        }
+      </section>
+    </div>
+  </section>
+} @else {
+  <section class="page">
+    <header class="page-header">
+      <div><h1>Request not found</h1></div>
+      <a class="btn" [routerLink]="paths.requests">Back to requests</a>
+    </header>
+    <p class="empty-state">
+      {{ hasLoaded() ? 'This request does not exist or has already been handled.' : 'Loading request…' }}
+    </p>
+  </section>
+}

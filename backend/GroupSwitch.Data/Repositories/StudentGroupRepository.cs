@@ -1,4 +1,4 @@
-﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities;
 using GroupSwitch.Data.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -25,6 +25,32 @@ namespace GroupSwitch.Data.Repositories
 				.Include(group => group.Assignments)
 				.Where(group => group.StudyBlockId == studyBlockId)
 				.OrderBy(group => group.Name)
+				.ToListAsync(cancellationToken);
+		}
+
+		public async Task<IReadOnlyList<StudentGroup>> GetForExportAsync(int? studyBlockId, int? studentGroupId, CancellationToken cancellationToken)
+		{
+			IQueryable<StudentGroup> groups = _context.StudentGroups
+				.AsNoTracking()
+				.Include(group => group.StudyBlock)
+				.Include(group => group.Assignments)
+					.ThenInclude(assignment => assignment.Student)
+						.ThenInclude(student => student!.User)
+				.Where(group => group.StudyBlockId != null);
+
+			if (studyBlockId is not null)
+			{
+				groups = groups.Where(group => group.StudyBlockId == studyBlockId);
+			}
+
+			if (studentGroupId is not null)
+			{
+				groups = groups.Where(group => group.Id == studentGroupId);
+			}
+
+			return await groups
+				.OrderBy(group => group.StudyBlock!.Name)
+					.ThenBy(group => group.Name)
 				.ToListAsync(cancellationToken);
 		}
 

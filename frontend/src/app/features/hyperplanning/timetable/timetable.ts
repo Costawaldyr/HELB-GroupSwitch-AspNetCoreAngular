@@ -12,6 +12,9 @@ interface SessionPlacement {
   readonly session: ScheduledSession;
   readonly top: number;
   readonly height: number;
+  // Sessions that overlap in time are drawn side by side: lane / lanes gives the horizontal slot.
+  readonly lane: number;
+  readonly lanes: number;
 }
 
 interface TimeMark {
@@ -36,7 +39,47 @@ function placeSession(session: ScheduledSession): SessionPlacement {
     session,
     top: (startMinutes - dayStartMinutes) * PIXELS_PER_MINUTE,
     height: (endMinutes - startMinutes) * PIXELS_PER_MINUTE,
+    lane: 0,
+    lanes: 1,
   };
+}
+
+// Groups the sessions of one day into clusters of transitively overlapping sessions and gives each a lane.
+function assignLanes(placements: SessionPlacement[]): SessionPlacement[] {
+  const sorted = [...placements].sort((a, b) => a.top - b.top || b.height - a.height);
+  const result: SessionPlacement[] = [];
+  let cluster: SessionPlacement[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -Infinity;
+
+  const closeCluster = (): void => {
+    const lanes = laneEnds.length;
+    result.push(...cluster.map((placement) => ({ ...placement, lanes })));
+    cluster = [];
+    laneEnds = [];
+  };
+
+  for (const placement of sorted) {
+    if (cluster.length > 0 && placement.top >= clusterEnd) {
+      closeCluster();
+    }
+
+    let lane = laneEnds.findIndex((end) => end <= placement.top);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(0);
+    }
+
+    laneEnds[lane] = placement.top + placement.height;
+    clusterEnd = cluster.length === 0 ? laneEnds[lane] : Math.max(clusterEnd, laneEnds[lane]);
+    cluster.push({ ...placement, lane });
+  }
+
+  if (cluster.length > 0) {
+    closeCluster();
+  }
+
+  return result;
 }
 
 function timeMarkOf(minutes: number): TimeMark {
@@ -83,7 +126,7 @@ export class Timetable {
   private readonly placements = computed(() => this.sessions().map(placeSession));
 
   protected placementsOn(dayOfWeek: number): SessionPlacement[] {
-    return this.placements().filter((placement) => placement.session.dayOfWeek === dayOfWeek);
+    return assignLanes(this.placements().filter((placement) => placement.session.dayOfWeek === dayOfWeek));
   }
 
   protected courseHueOf(session: ScheduledSession): number {

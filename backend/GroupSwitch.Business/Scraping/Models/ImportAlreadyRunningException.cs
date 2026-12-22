@@ -8,7 +8,7 @@ namespace GroupSwitch.Business.Scraping.Models
 {
     public class ImportAlreadyRunningException : Exception
     {
-        private const string DefaultMessage = "Un import est déjà en cours.";
+        private const string DefaultMessage = "An import is already running.";
 
         public ImportAlreadyRunningException() : base(DefaultMessage)
         {

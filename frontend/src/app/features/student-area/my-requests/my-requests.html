@@ -1,0 +1,113 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>My requests</h1>
+      <p>The status is updated automatically (real time).</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-primary" [routerLink]="paths.newRequest">New request</a>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  @if (updateNotice(); as message) {
+    <p class="notice notice-info" role="status">{{ message }}</p>
+  }
+
+  @if (isLoading()) {
+    <p class="empty-state">Loading your requests…</p>
+  } @else if (isEmpty()) {
+    <p class="empty-state">You have not sent any request yet.</p>
+  } @else {
+    <div class="row">
+      <section class="card">
+        <header class="card-header">
+          <h2>History</h2>
+        </header>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Request</th>
+                <th scope="col">Block</th>
+                <th scope="col">Change</th>
+                <th scope="col">Date</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (request of requests(); track request.id) {
+                <tr [class.is-selected]="request.id === selectedRequest()?.id">
+                  <td>
+                    <button
+                      type="button"
+                      class="link-action row-button"
+                      [attr.aria-pressed]="request.id === selectedRequest()?.id"
+                      (click)="select(request)"
+                    >
+                      #{{ request.id }}
+                    </button>
+                  </td>
+                  <td><span class="pill">{{ blockNameOf(request.studyBlockId) }}</span></td>
+                  <td>
+                    <span class="change">
+                      <span class="pill">{{ groupNameOf(request.fromGroupId) }}</span>
+                      <span class="pill pill-blue">{{ groupNameOf(request.toGroupId) }}</span>
+                    </span>
+                  </td>
+                  <td>{{ request.createdAtUtc | date: 'dd/MM/yyyy' }}</td>
+                  <td><span class="status {{ statusClass(request.status) }}">{{ statusLabel(request.status) }}</span></td>
+                  <td>
+                    @if (request.status === 'Pending') {
+                      <button type="button" class="btn btn-small" [disabled]="cancellingId() !== null" (click)="cancelRequest(request)">
+                        {{ cancellingId() === request.id ? 'Cancelling…' : 'Cancel' }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (selectedRequest(); as request) {
+        <aside class="card is-side" aria-label="Request detail">
+          <header class="card-header">
+            <h2>Request #{{ request.id }}</h2>
+            <span class="status {{ statusClass(request.status) }}">{{ statusLabel(request.status) }}</span>
+          </header>
+          <p class="detail-line">
+            {{ blockNameOf(request.studyBlockId) }} · {{ groupNameOf(request.fromGroupId) }} →
+            {{ groupNameOf(request.toGroupId) }}
+          </p>
+          <div class="reason-box">
+            <span class="reason-label">My reason</span>
+            <p>{{ request.reason }}</p>
+          </div>
+          <ol class="timeline">
+            <li class="is-done">
+              <strong>Request sent</strong>
+              <small>{{ request.createdAtUtc | date: 'dd/MM · HH:mm' }}</small>
+            </li>
+            @if (request.status === 'Pending') {
+              <li>
+                <strong>Coordinator decision</strong>
+                <small>Pending</small>
+              </li>
+            } @else {
+              <li class="is-done">
+                <strong>{{ request.status === 'Cancelled' ? 'Request cancelled' : 'Decision: ' + statusLabel(request.status) }}</strong>
+              </li>
+            }
+          </ol>
+          <p class="card-note">Your other assignments remain unchanged whatever the decision.</p>
+        </aside>
+      }
+    </div>
+  }
+</section>

@@ -1,5 +1,4 @@
-﻿using GroupSwitch.Api.Dto;
-using GroupSwitch.Business.Users.Interfaces;
+﻿using GroupSwitch.Business.Users.Interfaces;
 using GroupSwitch.Business.Users.Models;
 using GroupSwitch.Data.Entities.Enums;
 using GroupSwitch.Data.Repositories.Interfaces;
@@ -11,6 +10,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
+using GroupSwitch.Api.Dto.Auth;
 
 namespace GroupSwitch.Tests.Api
 {

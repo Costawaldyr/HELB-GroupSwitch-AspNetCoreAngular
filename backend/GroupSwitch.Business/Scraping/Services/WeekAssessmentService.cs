@@ -9,15 +9,15 @@ namespace GroupSwitch.Business.Scraping.Services
 {
     public class WeekAssessmentService : IWeekAssessmentService
     {
-        private const string UnknownFailureMessage = "Récupération échouée sans raison indiquée.";
-        private const string NotAScheduleMessage = "La réponse n'est pas un emploi du temps lisible.";
-        private const string RequestMismatchMessage = "La requête ne porte pas sur ce groupe et cette semaine.";
-        private const string OtherWeekFormat = "La réponse contient des cours de la semaine {0} au lieu de la semaine {1}.";
-        private const string OutsideTheGridMessage = "Un cours sort de la grille horaire (position ou durée invalide).";
-        private const string MissingSubjectMessage = "Un cours n'a pas de matière.";
-        private const string FieldTooLongFormat = "Champ {0} trop long : {1} caractères (maximum {2}).";
-        private const string CompleteFormat = "{0} séances";
-        private const string CompleteEmptyMessage = "Semaine vide vérifiée : aucun cours, aucune annulation.";
+        private const string UnknownFailureMessage = "Retrieval failed without a stated reason.";
+        private const string NotAScheduleMessage = "The response is not a readable timetable.";
+        private const string RequestMismatchMessage = "The request is not about this group and week.";
+        private const string OtherWeekFormat = "The response contains classes of week {0} instead of week {1}.";
+        private const string OutsideTheGridMessage = "A class falls outside the time grid (invalid position or duration).";
+        private const string MissingSubjectMessage = "A class has no subject.";
+        private const string FieldTooLongFormat = "Field {0} is too long: {1} characters (maximum {2}).";
+        private const string CompleteFormat = "{0} sessions";
+        private const string CompleteEmptyMessage = "Verified empty week: no class, no cancellation.";
 
         private readonly ResponseClassifier _classifier = new();
         private readonly ScheduleRequestParser _requestParser = new();

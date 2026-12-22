@@ -7,6 +7,8 @@ namespace GroupSwitch.Business.Scraping.Models
         public const int DefaultDelayBetweenRequestsMs = 500;
         public const int DefaultFirstWeek = 1;
         public const int DefaultLastWeek = 14;
+        public const int DefaultParallelPages = 3;
+        private const int DaysPerWeek = 7;
 
         public string PageUrl { get; set; } = string.Empty;
         public string AcademicYear { get; set; } = string.Empty;
@@ -16,6 +18,18 @@ namespace GroupSwitch.Business.Scraping.Models
         public int TimeoutMs { get; set; } = DefaultTimeoutMs;
         public int DelayBetweenRequestsMs { get; set; } = DefaultDelayBetweenRequestsMs;
         public bool Headless { get; set; } = true;
+
+        // Browser pages scraping different promotions at the same time (each response is checked against its own request).
+        public int ParallelPages { get; set; } = DefaultParallelPages;
+
+        // Week of the academic calendar that contains today, kept inside the allowed week range.
+        public int CurrentWeek(DateTime today)
+        {
+            var weeksSinceFirstMonday = (today.Date - FirstMonday.Date).Days / DaysPerWeek;
+            var currentWeek = weeksSinceFirstMonday + 1;
+
+            return Math.Clamp(currentWeek, FirstWeek, LastWeek);
+        }
 
         public WeekRange ResolveWeekRange(int? firstWeek, int? lastWeek)
         {

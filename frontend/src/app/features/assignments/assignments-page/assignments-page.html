@@ -1,0 +1,263 @@
+<section class="assignments-page">
+  <header class="page-header">
+    <div>
+      <h1>Assignments &amp; initial distribution</h1>
+      <p>Manage assignments by block and adjust placements one at a time.</p>
+    </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="button-secondary"
+        [disabled]="selectedBlockId() === null || isDistributing()"
+        title="Compute a proposal without saving anything."
+        (click)="previewDistribution(true)"
+      >
+        {{ plan() ? 'New random draw' : 'Preview' }}</button
+      ><button
+        type="button"
+        class="button-primary"
+        [disabled]="!plan() || plan()!.placements.length === 0 || isDistributing()"
+        title="Save the previewed distribution."
+        (click)="applyDistribution()"
+      >
+        Automatic distribution
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+
+  @if (plan(); as proposal) {
+    <section class="panel" aria-labelledby="proposal-heading">
+      <header class="preview-header">
+        <h2 id="proposal-heading">Proposed distribution — {{ proposal.studyBlockName }}</h2>
+        <span class="preview-badge">Preview</span>
+      </header>
+      <p class="small-note">
+        Rule-based (capacity, balance by virtual category, seeded random order — seed
+        {{ proposal.seed }}). Students without any assignment only. Nothing is saved until you
+        click "Automatic distribution".
+      </p>
+      <div class="chip-row">
+        <span class="chip chip-neutral">{{ proposal.placements.length }} students to place</span>
+        <span class="chip" [class.chip-warning]="proposal.unplaced.length > 0" [class.chip-neutral]="proposal.unplaced.length === 0">
+          {{ proposal.unplaced.length }} unplaced
+        </span>
+        <button type="button" class="button-secondary" (click)="discardPlan()">Discard</button>
+      </div>
+      <ul class="load-list">
+        @for (load of proposal.groupLoads; track load.groupId) {
+          <li>
+            {{ load.groupName }}: {{ load.assignedCount }} + {{ load.addedCount }} /
+            {{ load.capacity ?? '—' }}
+          </li>
+        }
+      </ul>
+      @if (proposal.placements.length > 0) {
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Group</th>
+              <th>Category</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (placement of proposal.placements; track placement.studentId) {
+              <tr>
+                <td>{{ placement.studentName }}</td>
+                <td>{{ placement.groupName }}</td>
+                <td>{{ placement.categoryCode ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (proposal.unplaced.length > 0) {
+        <div class="unplaced-box">
+          <h3>Unplaced students</h3>
+          <ul>
+            @for (student of proposal.unplaced; track student.studentId) {
+              <li>{{ student.studentName }} — {{ student.reason }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  }
+
+  <div class="assignment-layout">
+    <div class="management-column">
+      <section class="panel settings-panel" aria-labelledby="distribution-settings-heading">
+        <h2 id="distribution-settings-heading">Distribution settings</h2>
+        <div class="field">
+          <label for="assignment-block">Study block</label
+          ><select
+            id="assignment-block"
+            [value]="selectedBlockId() ?? ''"
+            (change)="onBlockChange($any($event.target).value)"
+          >
+            <option value="">Select a block</option>
+            @for (block of blocks(); track block.id) {
+              <option [value]="block.id">{{ block.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="data-note">
+          <strong>Manual distribution</strong
+          ><span
+            >Changes are validated by the server using the capacity and block rules.</span
+          >
+        </div>
+        <p class="small-note">
+          Virtual categories and exclusions cannot be edited with the currently available API.
+        </p>
+      </section>
+
+      <section class="panel edit-panel" aria-labelledby="edit-assignment-heading">
+        <h2 id="edit-assignment-heading">Edit an assignment</h2>
+        @if (isLoading()) {
+          <p class="state-note" role="status">Loading students…</p>
+        } @else if (selectedBlockId() === null) {
+          <p class="state-note">Select a block to display its students.</p>
+        } @else if (students().length === 0) {
+          <p class="state-note">No students found in this block.</p>
+        } @else {
+          <div class="field">
+            <label for="assignment-student">Student</label
+            ><select
+              id="assignment-student"
+              [value]="selectedStudentId() ?? ''"
+              (change)="onStudentChange($any($event.target).value)"
+            >
+              @for (student of students(); track student.id) {
+                <option [value]="student.id">{{ student.firstName }} {{ student.lastName }}</option>
+              }
+            </select>
+          </div>
+          @if (selectedStudent(); as student) {
+            <div class="field">
+              <label>Block</label>
+              <div class="readonly-field">
+                {{ selectedBlock()?.name
+                }}{{
+                  currentAssignment()
+                    ? ' · currently ' + currentAssignment()?.studentGroupName
+                    : ' · not assigned'
+                }}
+              </div>
+            </div>
+            <div class="field">
+              <label for="assignment-group">New group</label
+              ><select
+                id="assignment-group"
+                [value]="selectedGroupId() ?? ''"
+                (change)="onGroupChange($any($event.target).value)"
+              >
+                <option value="">Select a group</option>
+                @for (group of groups(); track group.id) {
+                  <option [value]="group.id" [disabled]="isGroupFull(group)">
+                    {{ group.name }} — {{ groupAvailability(group) }}
+                    @if (group.capacity !== null) {
+                      · {{ group.assignedCount }}/{{ group.capacity }}
+                    }
+                  </option>
+                }
+              </select>
+            </div>
+            <button
+              type="button"
+              class="button-primary save-assignment"
+              [disabled]="!canSave()"
+              (click)="saveAssignment()"
+            >
+              {{ savingStudentId() === student.id ? 'Saving…' : 'Save' }}
+            </button>
+          }
+        }
+        <p class="integrity-note">
+          Only this assignment changes. The student's other blocks remain intact.
+        </p>
+      </section>
+    </div>
+
+    <section class="panel preview-panel" aria-labelledby="preview-heading">
+      <header class="preview-header">
+        <div>
+          <h2 id="preview-heading">
+            Preview{{ selectedBlock() ? ' — ' + selectedBlock()?.name : '' }}
+          </h2>
+          <p>
+            {{ totalCount() }} students · {{ assignedStudents() }} assigned ·
+            {{ unassignedCount() }} unassigned on the displayed page
+          </p>
+        </div>
+        <span class="preview-badge">Current data</span>
+      </header>
+      @if (isLoading()) {
+        <p class="state-note" role="status">Loading preview…</p>
+      } @else if (selectedBlockId() === null) {
+        <p class="state-note">Select a block to see its groups.</p>
+      } @else {
+        <div class="group-preview-list">
+          @for (group of groups(); track group.id) {
+            <article class="group-preview-row">
+              <strong class="group-label">{{ group.name }}</strong>
+              <div class="capacity-track">
+                <span
+                  class="capacity-fill"
+                  [class.fill-full]="capacityPercent(group) >= 100"
+                  [class.fill-high]="capacityPercent(group) >= 90 && capacityPercent(group) < 100"
+                  [style.width.%]="capacityPercent(group)"
+                ></span>
+              </div>
+              <span class="capacity-count"
+                >{{ group.assignedCount }} / {{ group.capacity ?? '—' }}</span
+              >
+              @if (group.capacity !== null && group.capacity - group.assignedCount > 0) {
+                <span class="places-badge">{{ group.capacity - group.assignedCount }} places</span>
+              } @else if (group.capacity !== null) {
+                <span class="places-badge full-badge">Full</span>
+              } @else {
+                <span class="places-badge neutral-badge">Unknown capacity</span>
+              }
+            </article>
+          } @empty {
+            <p class="state-note">No groups registered for this block.</p>
+          }
+        </div>
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <span>Showing {{ firstItem() }}–{{ lastItem() }} of {{ totalCount() }}</span>
+            <div>
+              <button
+                type="button"
+                class="button-secondary"
+                [disabled]="page() <= 1"
+                (click)="goToPage(page() - 1)"
+              >
+                Previous</button
+              ><span>Page {{ page() }} / {{ totalPages() }}</span
+              ><button
+                type="button"
+                class="button-secondary"
+                [disabled]="page() >= totalPages()"
+                (click)="goToPage(page() + 1)"
+              >
+                Next
+              </button>
+            </div>
+          </footer>
+        }
+      }
+      <p class="small-note">
+        The preview reflects the counters sent by the server; no random distribution is simulated.
+      </p>
+    </section>
+  </div>
+</section>

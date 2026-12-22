@@ -1,0 +1,112 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Chain swaps</h1>
+      <p>
+        Closed cycles found among the pending requests of one block (for example A→B, B→C, C→A).
+        Applying a swap moves every student of the cycle, or nobody.
+      </p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" [disabled]="isLoading()" (click)="reload()">Re-run detection</button>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+
+  @if (isLoading()) {
+    <p class="empty-state" role="status">Looking for swap cycles…</p>
+  } @else if (proposals().length === 0) {
+    <p class="empty-state">No swap cycle found among the pending requests.</p>
+  } @else {
+    <div class="row">
+      <nav class="cycle-list" aria-label="Detected cycles">
+        <h2 class="list-title">{{ proposals().length }} {{ proposals().length === 1 ? 'cycle' : 'cycles' }} detected</h2>
+        @for (proposal of proposals(); track keyOf(proposal); let index = $index) {
+          <button
+            type="button"
+            class="cycle-item"
+            [class.is-selected]="proposal === selected()"
+            [attr.aria-current]="proposal === selected() ? 'true' : null"
+            (click)="select(proposal)"
+          >
+            <strong>Cycle #{{ index + 1 }}</strong>
+            <span>{{ proposal.studyBlockName }} · {{ proposal.steps.length }} students</span>
+          </button>
+        }
+      </nav>
+
+      @if (selected(); as proposal) {
+        <section class="card cycle-detail" aria-labelledby="cycle-title">
+          <header class="card-header">
+            <h2 id="cycle-title">{{ proposal.studyBlockName }} · {{ proposal.steps.length }} students</h2>
+            <span class="status status-exchange">Swap proposed</span>
+          </header>
+
+          <ol class="chain" aria-label="Swap chain">
+            @for (step of proposal.steps; track step.changeRequestId) {
+              <li class="chain-step">
+                <span class="chain-group">
+                  <span class="chain-box" aria-hidden="true">{{ step.fromGroupName.charAt(0) }}</span>
+                  <span>{{ step.fromGroupName }}</span>
+                </span>
+                <span class="chain-student">{{ step.studentName }} →</span>
+                <span class="chain-group">
+                  <span class="chain-box" aria-hidden="true">{{ step.toGroupName.charAt(0) }}</span>
+                  <span>{{ step.toGroupName }}</span>
+                </span>
+              </li>
+            }
+          </ol>
+
+          <h3 class="section-title">Assignments before / after</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Request</th>
+                  <th scope="col">Before</th>
+                  <th scope="col">After</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (step of proposal.steps; track step.changeRequestId) {
+                  <tr>
+                    <td>{{ step.studentName }}</td>
+                    <td>#{{ step.changeRequestId }}</td>
+                    <td><span class="pill">{{ step.fromGroupName }}</span></td>
+                    <td><span class="pill pill-blue">{{ step.toGroupName }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <p class="card-note">
+            Each group loses one student and gains one, so group capacities are unchanged. The backend checks every
+            assignment again when you apply. The student's other assignments remain unchanged.
+          </p>
+
+          <div class="actions">
+            <p class="card-note">Atomic transaction: if one step fails, no assignment is modified.</p>
+            <button type="button" class="btn" (click)="dismiss(proposal)">Dismiss</button>
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="applyingKey() !== null"
+              (click)="apply(proposal)"
+            >
+              {{ applyingKey() === keyOf(proposal) ? 'Applying…' : 'Apply swap' }}
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>

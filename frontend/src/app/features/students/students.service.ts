@@ -5,8 +5,10 @@ import { API_URL, STUDENTS_PATH } from '../../core/api-config';
 import {
   CreateStudentRequest,
   PagedResponse,
+  StudentGroupOption,
   StudentListQuery,
   StudentResponse,
+  StudyBlockOption,
   UpdateStudentRequest,
 } from './students.models';
 
@@ -23,6 +25,16 @@ export class StudentsService {
 
   getById(id: number): Observable<StudentResponse> {
     return this.http.get<StudentResponse>(`${this.studentsUrl}/${id}`);
+  }
+
+  getStudyBlocks(): Observable<StudyBlockOption[]> {
+    return this.http.get<StudyBlockOption[]>(`${API_URL}/api/blocks`);
+  }
+
+  getGroupsByStudyBlock(studyBlockId: number): Observable<StudentGroupOption[]> {
+    return this.http.get<StudentGroupOption[]>(`${API_URL}/api/student-groups`, {
+      params: { studyBlockId },
+    });
   }
 
   create(request: CreateStudentRequest): Observable<StudentResponse> {
@@ -43,8 +55,10 @@ export class StudentsService {
     if (query.search) {
       params = params.set('search', query.search);
     }
-    if (query.studyBlockId !== undefined) {
-      params = params.set('studyBlockId', query.studyBlockId);
+    if (query.studyBlockIds !== undefined) {
+      for (const studyBlockId of query.studyBlockIds) {
+        params = params.append('studyBlockIds', studyBlockId);
+      }
     }
     if (query.virtualCategoryId !== undefined) {
       params = params.set('virtualCategoryId', query.virtualCategoryId);

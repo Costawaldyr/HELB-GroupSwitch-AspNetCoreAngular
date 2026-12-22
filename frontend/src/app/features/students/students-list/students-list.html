@@ -2,24 +2,57 @@
   <header class="page-header">
     <div>
       <h1>Students</h1>
-      <p>{{ totalCount() }} students</p>
+      <p>
+        {{ totalCount() }} student{{ totalCount() > 1 ? 's' : '' }}
+        @if (multiBlockCount() > 0) {
+          · {{ multiBlockCount() }} enrolled in multiple blocks (displayed page)
+        }
+      </p>
     </div>
 
-    <button type="button" class="button-primary" (click)="openForm()">Add student</button>
+    <div class="header-actions">
+      @if (selectedCount() > 0) {
+        <button type="button" class="button-secondary is-danger" (click)="deleteSelected()">
+          Delete selected ({{ selectedCount() }})
+        </button>
+      }
+      <a class="button-secondary" [routerLink]="importsPath">Import CSV</a>
+      <button type="button" class="button-primary" (click)="openForm()">Add a student</button>
+    </div>
   </header>
 
-  <div class="filters">
+  @if (searchTerm()) {
+    <p class="search-chip">
+      Search: <strong>{{ searchTerm() }}</strong>
+      <button type="button" class="link-action" (click)="clearSearch()">Clear</button>
+    </p>
+  }
+
+  <div class="filters" aria-label="Student filters">
     <div class="filter">
       <label for="block-filter">Block</label>
-      <select id="block-filter" disabled>
-        <option>All blocks</option>
+      <select
+        id="block-filter"
+        #blockSelect
+        [value]="filterBlockId() ?? ''"
+        (change)="onBlockChange(blockSelect.value)"
+      >
+        <option value="">All blocks</option>
+        @for (block of studyBlocks(); track block.id) {
+          <option [value]="block.id">{{ block.name }}</option>
+        }
       </select>
     </div>
 
     <div class="filter">
       <label for="category-filter">Virtual category</label>
-      <select id="category-filter" disabled>
-        <option>All categories</option>
+      <select
+        id="category-filter"
+        title="Filtering by virtual category is not available yet."
+        aria-label="Virtual category, filter not available"
+        disabled
+      >
+        <option>All</option>
       </select>
     </div>
 
@@ -41,17 +74,66 @@
     <p class="form-error" role="alert">{{ message }}</p>
   }
 
-  <app-account-form [isOpen]="isFormOpen()" (saved)="onAccountSaved()" (cancelled)="closeForm()" />
+  @if (toast(); as currentToast) {
+    <div
+      class="toast"
+      [class.toast-warning]="currentToast.kind === 'warning'"
+      [attr.role]="currentToast.kind === 'warning' ? 'alert' : 'status'"
+    >
+      <span>{{ currentToast.message }}</span>
+      <button type="button" class="toast-close" aria-label="Close notification" (click)="dismissToast()">×</button>
+    </div>
+  }
+
+  <app-account-form
+    [isOpen]="isFormOpen()"
+    [student]="editingStudent()"
+    [studyBlocks]="studyBlocks()"
+    [studentGroups]="studentGroups()"
+    (saved)="onAccountSaved($event)"
+    (maybeSaved)="onAccountMaybeSaved($event)"
+    (cancelled)="closeForm()"
+  />
+
+  <app-confirm-dialog
+    [isOpen]="pendingDeletion() !== null"
+    title="Delete student"
+    [message]="deletionMessage()"
+    confirmLabel="Delete"
+    [isDanger]="true"
+    [isBusy]="isDeleting()"
+    (confirmed)="confirmDeletion()"
+    (cancelled)="cancelDeletion()"
+  />
+
+  <app-confirm-dialog
+    [isOpen]="isBulkDeletePending()"
+    title="Delete selected students"
+    [message]="bulkDeletionMessage()"
+    confirmLabel="Delete"
+    [isDanger]="true"
+    [isBusy]="isBulkDeleting()"
+    (confirmed)="confirmBulkDeletion()"
+    (cancelled)="cancelBulkDeletion()"
+  />
 
   <div class="table-card">
     @if (isLoading()) {
-      <p class="table-state">Loading...</p>
+      <p class="table-state">Loading students…</p>
     } @else {
       <table>
         <thead>
           <tr>
+            <th class="select-column">
+              <input
+                type="checkbox"
+                aria-label="Select all students on this page"
+                [checked]="isAllSelected()"
+                (change)="toggleSelectAll()"
+              />
+            </th>
             <th>Student</th>
-            <th>Email</th>
+            <th>E-mail</th>
             <th>Blocks</th>
             <th>Virtual categories</th>
             <th>Assignments</th>
@@ -61,10 +143,20 @@
         <tbody>
           @for (student of students(); track student.id) {
             <tr>
+              <td class="select-column">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Select ' + student.firstName + ' ' + student.lastName"
+                  [checked]="isSelected(student)"
+                  (change)="toggleSelection(student)"
+                />
+              </td>
               <td>
                 <div class="student-cell">
                   <span class="avatar">{{ initialsOf(student) }}</span>
-                  <span>{{ student.firstName }} {{ student.lastName }}</span>
+                  <button type="button" class="student-link" (click)="openDetails(student)">
+                    {{ student.firstName }} {{ student.lastName }}
+                  </button>
                 </div>
               </td>
               <td class="muted">{{ student.email }}</td>
@@ -86,13 +178,29 @@
                 @if (student.assignments.length === 0) {
                   <span class="pill pill-warning">Unassigned</span>
                 } @else {
-                  <span class="muted">{{ student.assignments.length }} group(s)</span>
+                  <span class="muted">
+                    {{ student.assignments.length }} group{{
+                      student.assignments.length > 1 ? 's' : ''
+                    }}
+                  </span>
                 }
               </td>
               <td>
                 <div class="row-actions">
-                  <button type="button" class="text-button" disabled>Edit</button>
-                  <button type="button" class="text-button text-button-danger" disabled>
+                  <button
+                    type="button"
+                    class="link-action"
+                    [attr.aria-label]="'Edit ' + student.firstName + ' ' + student.lastName"
+                    (click)="openEditForm(student)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="link-action is-danger"
+                    [attr.aria-label]="'Delete ' + student.firstName + ' ' + student.lastName"
+                    (click)="deleteStudent(student)"
+                  >
                     Delete
                   </button>
                 </div>
@@ -100,7 +208,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6" class="table-state">No students found.</td>
+              <td colspan="7" class="table-state">No students found.</td>
             </tr>
           }
         </tbody>

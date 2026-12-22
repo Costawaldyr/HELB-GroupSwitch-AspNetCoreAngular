@@ -12,5 +12,7 @@ namespace GroupSwitch.Business.Users.Interfaces
     {
 		Task<User> CreateAdminAsync(NewAdmin newAdmin, CancellationToken cancellationToken);
 		Task<User> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+		Task<User> UpdateAdminAsync(Guid id, AdminUpdate update, CancellationToken cancellationToken);
+		Task DeleteAdminAsync(Guid id, CancellationToken cancellationToken);
 	}
 }

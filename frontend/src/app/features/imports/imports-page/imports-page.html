@@ -1,0 +1,106 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>CSV import</h1>
+      <p>Import the groups, then the students, then the assignments. Rows with errors do not stop the import.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" [disabled]="!canImportAny()" (click)="importAll()">
+        {{ importingKey() !== null ? 'Import in progress…' : 'Run import' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="drop-grid">
+    @for (slot of slots; track slot.key; let index = $index) {
+      <section class="card import-slot">
+        <h2 class="slot-title">{{ index + 1 }}. {{ slot.fileName }}</h2>
+
+        @if (errors()[slot.key]; as message) {
+          <p class="notice notice-error" role="alert">{{ message }}</p>
+        }
+
+        <label class="drop-zone" [class.has-file]="files()[slot.key] !== undefined">
+          @if (files()[slot.key]; as chosen) {
+            <span>{{ chosen.name }} · {{ sizeLabel(chosen) }}</span>
+            <span class="pill pill-green">Ready</span>
+          } @else {
+            <span>Click to choose {{ slot.fileName }}</span>
+          }
+          <input class="visually-hidden" type="file" accept=".csv,text/csv" (change)="onFileChosen(slot, $event)" />
+        </label>
+
+        @if (reports()[slot.key]; as current) {
+          <div class="cell-pills">
+            <span class="pill pill-green">{{ current.importedCount }} imported</span>
+            <span class="pill" [class.pill-red]="current.errors.length > 0">{{ current.errors.length }} with errors</span>
+          </div>
+        }
+
+        <button
+          type="button"
+          class="btn"
+          [disabled]="files()[slot.key] === undefined || importingKey() !== null"
+          (click)="importOne(slot)"
+        >
+          {{ importingKey() === slot.key ? 'Import in progress…' : 'Import this file' }}
+        </button>
+      </section>
+    }
+  </div>
+
+  <div class="row">
+    <section class="card documented-format">
+      <header class="card-header"><h2>Documented format</h2></header>
+      @for (slot of slots; track slot.key) {
+        <div class="format-block">
+          <p class="label">{{ slot.fileName }}</p>
+          <code>{{ slot.header }}</code>
+          <p class="card-note">{{ slot.note }}</p>
+        </div>
+      }
+      <p class="card-note">
+        Separator ";" · UTF-8 encoding · first line = exact header · 5 MB maximum per file. The
+        student number and the group code link the files together.
+      </p>
+    </section>
+
+    <section class="card report">
+      <header class="card-header"><h2>Import report</h2></header>
+
+      @if (reportedSlots().length === 0) {
+        <p class="empty-state">No import has been run in this session.</p>
+      } @else {
+        <div class="cell-pills">
+          <span class="pill pill-green">{{ totalImported() }} imported</span>
+          <span class="pill" [class.pill-red]="totalErrors() > 0">{{ totalErrors() }} with errors</span>
+        </div>
+
+        @if (totalErrors() > 0) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Line</th>
+                  <th scope="col">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of errorRows(); track row.fileName + row.lineNumber) {
+                  <tr>
+                    <td>{{ row.fileName }}</td>
+                    <td>{{ row.lineNumber }}</td>
+                    <td>{{ row.message }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-state">No line was rejected.</p>
+        }
+      }
+    </section>
+  </div>
+</section>

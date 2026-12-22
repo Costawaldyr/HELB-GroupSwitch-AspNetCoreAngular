@@ -1,16 +1,16 @@
-﻿using GroupSwitch.Api.Dto;
-using GroupSwitch.Api.Dto.student;
+﻿using GroupSwitch.Api.Mapping;
 using GroupSwitch.Api.Security;
-using GroupSwitch.Business.Common.Exceptions;
-using GroupSwitch.Business.Users.Exceptions;
 using GroupSwitch.Business.Users.Interfaces;
-using GroupSwitch.Business.Users.Models;
+using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Queries;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using GroupSwitch.Api.Dto.Common;
+using GroupSwitch.Api.Dto.Students;
 
 namespace GroupSwitch.Api.Controllers
 {
-
 	[ApiController]
 	[Route("api/students")]
 	[Authorize(Policy = Policies.AdminOnly)]
@@ -19,20 +19,20 @@ namespace GroupSwitch.Api.Controllers
 		private const string GetStudentByIdRouteName = "GetStudentById";
 
 		private readonly IStudentService _studentService;
+		private readonly StudentMapper _studentMapper;
 
-		public StudentsController(IStudentService studentService)
+		public StudentsController(IStudentService studentService, StudentMapper studentMapper)
 		{
 			_studentService = studentService;
+			_studentMapper = studentMapper;
 		}
 
 		[HttpGet]
 		[ProducesResponseType<PagedResponse<StudentResponse>>(StatusCodes.Status200OK)]
 		public async Task<ActionResult<PagedResponse<StudentResponse>>> GetPage([FromQuery] StudentListQuery query, CancellationToken cancellationToken)
 		{
-			var result = await _studentService.GetPageAsync(query.ToFilter(), query.ToPageRequest(), cancellationToken);
-			var items = result.Items.Select(StudentResponse.FromEntity).ToList();
-
-			return Ok(new PagedResponse<StudentResponse>(items, result.TotalCount, query.Page, query.PageSize));
+			PagedResult<Student> result = await _studentService.GetPageAsync(query.ToFilter(), query.ToPageRequest(), cancellationToken);
+			return Ok(_studentMapper.ToPagedResponse(result, query));
 		}
 
 		[HttpGet("{id:int}", Name = GetStudentByIdRouteName)]
@@ -40,15 +40,8 @@ namespace GroupSwitch.Api.Controllers
 		[ProducesResponseType(StatusCodes.Status404NotFound)]
 		public async Task<ActionResult<StudentResponse>> GetById(int id, CancellationToken cancellationToken)
 		{
-			try
-			{
-				var student = await _studentService.GetByIdAsync(id, cancellationToken);
-				return Ok(StudentResponse.FromEntity(student));
-			}
-			catch (StudentNotFoundException exception)
-			{
-				return NotFound(new ProblemDetails { Title = exception.Message });
-			}
+			Student student = await _studentService.GetByIdAsync(id, cancellationToken);
+			return Ok(_studentMapper.ToResponse(student));
 		}
 
 		[HttpPost]
@@ -57,45 +50,19 @@ namespace GroupSwitch.Api.Controllers
 		[ProducesResponseType(StatusCodes.Status409Conflict)]
 		public async Task<ActionResult<StudentResponse>> Create(CreateStudentRequest request, CancellationToken cancellationToken)
 		{
-			try
-			{
-				var newStudent = new NewStudent(
-					request.StudentNumber,
-					request.Username,
-					request.Email,
-					request.FirstName,
-					request.LastName,
-					request.Password);
-
-				var student = await _studentService.CreateAsync(newStudent, cancellationToken);
-				return CreatedAtRoute(GetStudentByIdRouteName, new { id = student.Id }, StudentResponse.FromEntity(student));
-			}
-			catch (DuplicateValueException exception)
-			{
-				return Conflict(new ProblemDetails { Title = exception.Message });
-			}
+			Student student = await _studentService.CreateAsync(_studentMapper.ToNewStudent(request), cancellationToken);
+			return CreatedAtRoute(GetStudentByIdRouteName, new { id = student.Id }, _studentMapper.ToResponse(student));
 		}
 
 		[HttpPut("{id:int}")]
 		[ProducesResponseType(StatusCodes.Status204NoContent)]
+		[ProducesResponseType(StatusCodes.Status400BadRequest)]
 		[ProducesResponseType(StatusCodes.Status404NotFound)]
 		[ProducesResponseType(StatusCodes.Status409Conflict)]
 		public async Task<IActionResult> Update(int id, UpdateStudentRequest request, CancellationToken cancellationToken)
 		{
-			try
-			{
-				var update = new StudentUpdate(request.StudentNumber, request.Email, request.FirstName, request.LastName);
-				await _studentService.UpdateAsync(id, update, cancellationToken);
-				return NoContent();
-			}
-			catch (StudentNotFoundException exception)
-			{
-				return NotFound(new ProblemDetails { Title = exception.Message });
-			}
-			catch (DuplicateValueException exception)
-			{
-				return Conflict(new ProblemDetails { Title = exception.Message });
-			}
+			await _studentService.UpdateAsync(id, _studentMapper.ToStudentUpdate(request), cancellationToken);
+			return NoContent();
 		}
 
 		[HttpDelete("{id:int}")]
@@ -103,15 +70,8 @@ namespace GroupSwitch.Api.Controllers
 		[ProducesResponseType(StatusCodes.Status404NotFound)]
 		public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
 		{
-			try
-			{
-				await _studentService.DeleteAsync(id, cancellationToken);
-				return NoContent();
-			}
-			catch (StudentNotFoundException exception)
-			{
-				return NotFound(new ProblemDetails { Title = exception.Message });
-			}
+			await _studentService.DeleteAsync(id, cancellationToken);
+			return NoContent();
 		}
 	}
 }

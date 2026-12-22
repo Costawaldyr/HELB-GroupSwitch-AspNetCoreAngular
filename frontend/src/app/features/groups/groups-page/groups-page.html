@@ -1,0 +1,284 @@
+<section class="groups-page">
+  <header class="page-header">
+    <div>
+      <h1>Blocks &amp; groups</h1>
+      <p>Create study blocks, their groups and their capacities.</p>
+    </div>
+    <div class="header-actions">
+      <input
+        #csvInput
+        type="file"
+        accept=".csv"
+        multiple
+        class="visually-hidden"
+        aria-label="CSV files to import"
+        (change)="importFiles($event)"
+      />
+      <button
+        type="button"
+        class="button-secondary"
+        [disabled]="isTransferring()"
+        title="Select groupes.csv, etudiants.csv and affectations.csv: they are imported in the right order."
+        (click)="csvInput.click()"
+      >
+        Import CSV
+      </button>
+      @if (!isBlockFormOpen()) {
+        <button type="button" class="button-secondary" (click)="startBlockForm()">
+          New block
+        </button>
+      }
+      @if (selectedBlock()) {
+        <button type="button" class="button-primary" (click)="openGroupForm()">
+          New group
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+
+  @if (isBlockFormOpen()) {
+    <form class="inline-form panel" (ngSubmit)="saveBlock()" novalidate>
+      <label for="block-name">{{
+        editingBlock() ? 'Edit block' : 'New block name'
+      }}</label>
+      <input
+        id="block-name"
+        name="blockName"
+        required
+        maxlength="50"
+        [ngModel]="blockName()"
+        (ngModelChange)="blockName.set($event)"
+      />
+      <button type="submit" class="button-primary" [disabled]="!blockName().trim() || isSaving()">
+        Save
+      </button>
+      <button type="button" class="button-secondary" (click)="cancelBlockForm()">Cancel</button>
+    </form>
+  }
+
+  <div class="groups-layout">
+    <aside class="block-panel panel" aria-label="Study blocks">
+      <div class="block-panel-header">
+        <h2>Blocks ({{ blocks().length }})</h2>
+        @if (!isBlockFormOpen()) {
+          <button type="button" class="button-secondary" (click)="startBlockForm()">+ Block</button>
+        }
+      </div>
+      <label class="visually-hidden" for="block-filter">Filter blocks</label>
+      <input
+        id="block-filter"
+        type="search"
+        class="block-filter"
+        placeholder="Choose a block… (e.g. ioda)"
+        autocomplete="off"
+        [ngModel]="blockFilter()"
+        (ngModelChange)="blockFilter.set($event)"
+      />
+      <div class="block-list">
+      @for (block of filteredBlocks(); track block.id) {
+        <button
+          type="button"
+          class="block-card"
+          [class.is-selected]="block.id === selectedBlockId()"
+          [attr.aria-pressed]="block.id === selectedBlockId()"
+          (click)="selectBlock(block.id.toString())"
+        >
+          <strong>{{ block.name }}</strong>
+          <span
+            >{{ blockCounts()[block.id] ?? 0 }} groups ·
+            {{ blockStudents()[block.id] ?? 0 }} students</span
+          >
+        </button>
+      } @empty {
+        @if (!isLoading()) {
+          <p class="empty-blocks">{{ blocks().length === 0 ? 'No blocks. Create your first block.' : 'No matching block.' }}</p>
+        }
+      }
+      </div>
+    </aside>
+
+    <section class="groups-content" aria-labelledby="groups-heading">
+      @if (selectedBlock(); as block) {
+        <header class="groups-heading">
+          <div>
+            <h2 id="groups-heading">{{ block.name }} — groups</h2>
+            <p class="total-chip">
+              Total capacity {{ totalCapacity() }} · {{ assignedStudents() }} assigned
+            </p>
+          </div>
+          <div class="block-actions">
+            <button type="button" class="button-secondary" [disabled]="isTransferring()" (click)="exportBlock('csv')">
+              Export CSV
+            </button>
+            <button type="button" class="button-secondary" [disabled]="isTransferring()" (click)="exportBlock('pdf')">
+              Export PDF
+            </button>
+            @if (!isBlockFormOpen()) {
+              <button type="button" class="button-secondary" (click)="editBlock()">
+                Edit block
+              </button>
+            }
+            <button
+              type="button"
+              class="button-danger-quiet"
+              [disabled]="totalGroups() > 0"
+              [title]="
+                totalGroups() > 0 ? 'Delete the groups of this block first.' : 'Delete block'
+              "
+              (click)="askToDeleteBlock()"
+            >
+              Delete block
+            </button>
+          </div>
+        </header>
+
+        @if (isGroupFormOpen()) {
+          <form class="group-form panel" (ngSubmit)="saveGroup()" novalidate>
+            <h3>{{ editingGroupId() === null ? 'New group' : 'Edit group' }}</h3>
+            <div class="field">
+              <label for="group-name">Group name</label
+              ><input
+                id="group-name"
+                name="groupName"
+                required
+                maxlength="50"
+                [ngModel]="groupName()"
+                (ngModelChange)="groupName.set($event)"
+              />
+            </div>
+            <div class="field">
+              <label for="group-capacity">Maximum capacity</label
+              ><input
+                id="group-capacity"
+                name="groupCapacity"
+                type="number"
+                min="1"
+                max="500"
+                required
+                [ngModel]="groupCapacity()"
+                (ngModelChange)="groupCapacity.set(+$event)"
+              />
+            </div>
+            <div class="form-actions">
+              <button type="button" class="button-secondary" (click)="cancelGroupForm()">
+                Cancel</button
+              ><button
+                type="submit"
+                class="button-primary"
+                [disabled]="
+                  !groupName().trim() || groupCapacity() < 1 || groupCapacity() > 500 || isSaving()
+                "
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        }
+
+        @if (isLoading()) {
+          <p class="table-state" role="status">Loading groups…</p>
+        } @else {
+          <div class="group-grid">
+            @for (group of groups(); track group.id) {
+              <article class="group-card panel">
+                <header class="group-card-heading">
+                  <h3>{{ group.name }}</h3>
+                  @if (group.capacity === null) {
+                    <span class="capacity-badge badge-neutral">Capacity not set</span>
+                  } @else if (group.assignedCount >= group.capacity) {
+                    <span class="capacity-badge badge-full">Full</span>
+                  } @else if (group.assignedCount === 0) {
+                    <span class="capacity-badge badge-neutral">Empty</span>
+                  } @else {
+                    <span class="capacity-badge badge-available"
+                      >{{ group.capacity - group.assignedCount }} places</span
+                    >
+                  }
+                </header>
+                <div class="capacity-line">
+                  <span class="capacity-track"
+                    ><span
+                      class="capacity-fill"
+                      [class.fill-full]="capacityPercent(group) >= 100"
+                      [class.fill-high]="capacityPercent(group) >= 90 && capacityPercent(group) < 100"
+                      [style.width.%]="capacityPercent(group)"
+                    ></span></span
+                  ><strong>{{ group.assignedCount }} / {{ group.capacity ?? '—' }}</strong>
+                </div>
+                <p class="capacity-caption">
+                  Maximum capacity: {{ group.capacity ?? 'not set' }} students
+                </p>
+                <div class="group-actions">
+                  <button type="button" class="button-secondary" (click)="editGroup(group)">
+                    Edit</button
+                  ><button
+                    type="button"
+                    class="button-secondary"
+                    [disabled]="isTransferring()"
+                    [attr.aria-label]="'Export ' + group.name + ' as CSV'"
+                    (click)="exportGroup(group, 'csv')"
+                  >
+                    CSV</button
+                  ><button
+                    type="button"
+                    class="button-secondary"
+                    [disabled]="isTransferring()"
+                    [attr.aria-label]="'Export ' + group.name + ' as PDF'"
+                    (click)="exportGroup(group, 'pdf')"
+                  >
+                    PDF</button
+                  ><button
+                    type="button"
+                    class="button-secondary"
+                    [disabled]="group.assignedCount > 0"
+                    [title]="
+                      group.assignedCount > 0
+                        ? 'A group with students cannot be deleted.'
+                        : 'Delete group'
+                    "
+                    (click)="askToDeleteGroup(group)"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            } @empty {
+              <div class="empty-groups panel">
+                <strong>No groups in {{ block.name }}</strong>
+                <p>Add a group to distribute the students of this block.</p>
+                <button type="button" class="button-primary" (click)="openGroupForm()">
+                  New group
+                </button>
+              </div>
+            }
+          </div>
+        }
+      } @else if (!isLoading()) {
+        <div class="empty-groups panel">
+          <strong>No block available</strong>
+          <p>Create a study block to be able to add groups.</p>
+        </div>
+      } @else {
+        <p class="table-state" role="status">Loading blocks…</p>
+      }
+    </section>
+  </div>
+
+  <app-confirm-dialog
+    [isOpen]="pendingDelete() !== null"
+    [title]="'Delete ' + (pendingDelete()?.kind === 'block' ? 'block' : 'group')"
+    [message]="pendingDeleteMessage()"
+    confirmLabel="Delete"
+    [isDanger]="true"
+    [isBusy]="isSaving()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+</section>

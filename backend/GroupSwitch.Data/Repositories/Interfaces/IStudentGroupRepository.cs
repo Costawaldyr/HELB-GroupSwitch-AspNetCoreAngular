@@ -1,4 +1,4 @@
-﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities;
 
 namespace GroupSwitch.Data.Repositories.Interfaces
 {
@@ -9,6 +9,7 @@ namespace GroupSwitch.Data.Repositories.Interfaces
 		Task<bool> ExistsByNameInBlockAsync(int studyBlockId, string name, CancellationToken cancellationToken);
 		Task<StudentGroup?> GetByIdAsync(int id, CancellationToken cancellationToken);
 		Task<IReadOnlyList<StudentGroup>> GetByStudyBlockIdAsync(int studyBlockId, CancellationToken cancellationToken);
+		Task<IReadOnlyList<StudentGroup>> GetForExportAsync(int? studyBlockId, int? studentGroupId, CancellationToken cancellationToken);
 		Task SaveChangesAsync(CancellationToken cancellationToken);
 	}
 }

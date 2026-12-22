@@ -1,0 +1,183 @@
+@if (isAdmin()) {
+  <section class="page">
+    <header class="page-header">
+      <div>
+        <h1>Change requests</h1>
+        <p>Pending requests. A request concerns a single assignment (one block).</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" [disabled]="store.isRefreshing()" (click)="store.refresh()">
+          {{ store.isRefreshing() ? 'Refreshing…' : 'Refresh' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="isAnalyzingAll() || store.count() === 0"
+          (click)="analyzeAll()"
+        >
+          {{ isAnalyzingAll() ? 'Analyzing ' + analyzedCount() + ' / ' + store.count() + '…' : 'Analyze all requests' }}
+        </button>
+      </div>
+    </header>
+
+    @if (batchSummary(); as summary) {
+      @if (summary.total > 0) {
+        <p class="notice" role="status">
+          <strong>{{ summary.total }} requests analyzed.</strong>
+          {{ summary.worse }} with more overlaps than the current group, {{ summary.same }} equivalent,
+          {{ summary.compatible }} without more overlaps, {{ summary.unknown }} unknown. The timetable
+          comparison is computed from the Hyperplanning data; the AI only summarizes the reason and decides
+          nothing.
+        </p>
+      }
+    }
+
+    @if (flashMessage) {
+      <p class="notice notice-success" role="status">{{ flashMessage }}</p>
+    }
+    @if (store.errorMessage(); as message) {
+      <p class="notice notice-error" role="alert">{{ message }}</p>
+    }
+
+    <div class="filters" role="search">
+      <p class="filter-tab">
+        Pending <span class="filter-count">{{ store.count() }}</span>
+      </p>
+      <label class="field">
+        Search
+        <input
+          type="search"
+          placeholder="Student name…"
+          [value]="searchText()"
+          (input)="onSearch($any($event.target).value)"
+        />
+      </label>
+      <label class="field">
+        Block
+        <select [value]="blockFilter()" (change)="onBlockFilter($any($event.target).value)">
+          <option value="">All blocks</option>
+          @for (name of blockNames(); track name) {
+            <option [value]="name">{{ name }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Sort
+        <select [value]="sortOrder()" (change)="onSort($any($event.target).value)">
+          <option value="newest">Most recent</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </label>
+    </div>
+
+    <section class="card">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              <th scope="col">Block</th>
+              <th scope="col">Change</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Timetable</th>
+              <th scope="col">AI summary</th>
+              <th scope="col">Date</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (request of visible(); track request.id) {
+              <tr>
+                <td>
+                  <span class="student-cell">
+                    <span class="avatar" aria-hidden="true">{{ request.studentInitials }}</span>
+                    {{ request.studentName }}
+                  </span>
+                </td>
+                <td><span class="pill">{{ request.blockName }}</span></td>
+                <td>
+                  <span class="change">
+                    <span class="pill">{{ request.fromGroupName }}</span>
+                    <span class="pill pill-blue">{{ request.toGroupName }}</span>
+                  </span>
+                </td>
+                <td class="reason-cell">{{ request.reason }}</td>
+                <td>
+                  @if (resultOf(request.id); as result) {
+                    <span
+                      class="pill"
+                      [class.pill-red]="result.comparison?.verdict === 'Worse'"
+                      [class.pill-amber]="result.comparison?.verdict === 'Same' || result.comparison === null || result.comparison.verdict === 'Unknown'"
+                      [class.pill-green]="result.comparison?.verdict === 'NoOverlap' || result.comparison?.verdict === 'Better'"
+                      [attr.title]="result.comparison?.text ?? 'The timetable check failed.'"
+                      >{{ verdictLabel(result) }}</span
+                    >
+                    @if (result.currentOverlaps !== null && result.targetOverlaps !== null) {
+                      <small class="overlap-detail">now {{ result.currentOverlaps }} → requested {{ result.targetOverlaps }}</small>
+                    }
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="reason-cell">
+                  @if (resultOf(request.id); as result) {
+                    {{ result.analysis ? result.analysis.summary : 'AI unavailable' }}
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td>{{ request.createdAtUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td><span class="status status-pending">Pending</span></td>
+                <td>
+                  <a class="link-action" [routerLink]="[paths.requests, request.id]">View request</a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="empty-state">
+                  @if (!store.hasLoaded()) {
+                    Loading requests…
+                  } @else if (store.count() === 0) {
+                    No pending requests.
+                  } @else {
+                    No request matches the current filters.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <p class="card-note">
+          Showing {{ rangeStart() }}–{{ rangeEnd() }} of {{ filtered().length }} · automatic refresh
+          every 30 seconds.
+        </p>
+        <div class="page-actions">
+          <button type="button" class="btn" [disabled]="currentPage() <= 1" (click)="goToPage(-1)">
+            Previous
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="currentPage() >= pageCount()"
+            (click)="goToPage(1)"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </section>
+  </section>
+} @else {
+  <section class="page">
+    <header class="page-header">
+      <div>
+        <h1>My requests</h1>
+        <p>The follow-up of your change requests will appear here.</p>
+      </div>
+    </header>
+    <p class="empty-state">No requests to display at the moment.</p>
+  </section>
+}

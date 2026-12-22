@@ -1,0 +1,89 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>New change request</h1>
+      <p>A request concerns a single assignment, within the same block.</p>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  @if (assignments().length === 0) {
+    <p class="empty-state">You have no assignment yet, so there is nothing to change.</p>
+  } @else {
+    <div class="row">
+      <form class="card request-form" (submit)="$event.preventDefault(); send()" novalidate>
+        <label class="field">
+          <span>Assignment concerned</span>
+          <select (change)="onBlockChange($event)">
+            @for (assignment of assignments(); track assignment.assignmentId) {
+              <option [value]="assignment.studyBlockId" [selected]="assignment.studyBlockId === selectedBlockId()">
+                {{ assignment.studyBlockName }} · {{ assignment.groupName }} (current)
+              </option>
+            }
+          </select>
+        </label>
+
+        <fieldset>
+          <legend>Requested group ({{ currentAssignment()?.studyBlockName }} only)</legend>
+          @if (targetOptions().length === 0) {
+            <p class="empty-state">No other group is available in this block.</p>
+          } @else {
+            <div class="options">
+              @for (group of targetOptions(); track group.id) {
+                <label class="option" [class.is-selected]="group.id === targetGroupId()">
+                  <input
+                    type="radio"
+                    name="target-group"
+                    [value]="group.id"
+                    [checked]="group.id === targetGroupId()"
+                    (change)="selectTarget(group.id)"
+                  />
+                  <span class="option-text">
+                    <strong>{{ group.name }}</strong>
+                    <small>{{ group.capacity !== null ? 'Capacity ' + group.capacity : 'Capacity not set' }}</small>
+                  </span>
+                </label>
+              }
+            </div>
+          }
+        </fieldset>
+
+        <label class="field">
+          <span>Reason (required)</span>
+          <textarea
+            rows="5"
+            [attr.maxlength]="maxReasonLength"
+            [value]="reason()"
+            (input)="onReasonInput($event)"
+          ></textarea>
+        </label>
+        <p class="card-hint">{{ reason().length }} / {{ maxReasonLength }} characters</p>
+
+        <p class="ai-notice">
+          Your reason may be analysed by an AI to help the coordinator. The AI never decides: the final decision
+          belongs to the coordinator.
+        </p>
+
+        <div class="form-actions">
+          <a class="btn" [routerLink]="paths.myRequests">Cancel</a>
+          <button type="submit" class="btn btn-primary" [disabled]="!canSend()">
+            {{ isSending() ? 'Sending…' : 'Send request' }}
+          </button>
+        </div>
+      </form>
+
+      <aside class="card is-side" aria-labelledby="before-sending-title">
+        <h2 id="before-sending-title">Before you send</h2>
+        <ul class="tips">
+          <li>The requested group must belong to the same block.</li>
+          <li>Your other assignments do not change.</li>
+          <li>If the group is full, a swap with other students may be proposed by the coordinator.</li>
+          <li>The status of your request is updated in real time.</li>
+        </ul>
+      </aside>
+    </div>
+  }
+</section>

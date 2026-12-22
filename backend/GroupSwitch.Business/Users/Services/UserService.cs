@@ -1,4 +1,5 @@
 ﻿using GroupSwitch.Business.Common.Exceptions;
+using GroupSwitch.Business.Common.Guards;
 using GroupSwitch.Business.Users.Exceptions;
 using GroupSwitch.Business.Users.Interfaces;
 using GroupSwitch.Business.Users.Models;
@@ -30,15 +31,22 @@ namespace GroupSwitch.Business.Users.Services
 
 		public async Task<User> CreateAdminAsync(NewAdmin newAdmin, CancellationToken cancellationToken)
 		{
-			await EnsureIsFreeAsync(UsernameField, newAdmin.Username, _userRepository.ExistsByUsernameAsync, cancellationToken);
-			await EnsureIsFreeAsync(EmailField, newAdmin.Email, _userRepository.ExistsByEmailAsync, cancellationToken);
+			string username = newAdmin.Username.Trim();
+			string email = newAdmin.Email.Trim().ToLowerInvariant();
+
+			await UniqueValueGuard.EnsureAllAreFreeAsync(
+				[
+					new UniqueCheck(UsernameField, username, _userRepository.ExistsByUsernameAsync),
+					new UniqueCheck(EmailField, email, _userRepository.ExistsByEmailAsync)
+				],
+				cancellationToken);
 
 			User admin = new User
 			{
-				Username = newAdmin.Username,
-				Email = newAdmin.Email,
-				FirstName = newAdmin.FirstName,
-				LastName = newAdmin.LastName,
+				Username = username,
+				Email = email,
+				FirstName = newAdmin.FirstName.Trim(),
+				LastName = newAdmin.LastName.Trim(),
 				Role = UserRole.Admin
 			};
 			admin.PasswordHash = _passwordHasher.HashPassword(admin, newAdmin.Password);
@@ -58,13 +66,37 @@ namespace GroupSwitch.Business.Users.Services
 			return user;
 		}
 
-		private static async Task EnsureIsFreeAsync(string fieldName, string value, Func<string, CancellationToken, Task<bool>> existsAsync, CancellationToken cancellationToken)
+		public async Task<User> UpdateAdminAsync(Guid id, AdminUpdate update, CancellationToken cancellationToken)
 		{
-			bool isAlreadyUsed = await existsAsync(value, cancellationToken);
-			if (isAlreadyUsed)
+			User admin = await GetByIdAsync(id, cancellationToken);
+			string email = update.Email.Trim().ToLowerInvariant();
+
+			if (!string.Equals(admin.Email, email, StringComparison.OrdinalIgnoreCase))
 			{
-				throw new DuplicateValueException(fieldName, value);
+				await UniqueValueGuard.EnsureAllAreFreeAsync(
+					[new UniqueCheck(EmailField, email, _userRepository.ExistsByEmailAsync)],
+					cancellationToken);
 			}
+
+			admin.Email = email;
+			admin.FirstName = update.FirstName.Trim();
+			admin.LastName = update.LastName.Trim();
+
+			await _userRepository.SaveChangesAsync(cancellationToken);
+			return admin;
+		}
+
+		public async Task DeleteAdminAsync(Guid id, CancellationToken cancellationToken)
+		{
+			User admin = await GetByIdAsync(id, cancellationToken);
+
+			int adminCount = await _userRepository.CountByRoleAsync(UserRole.Admin, cancellationToken);
+			if (adminCount <= 1)
+			{
+				throw new LastAdminCannotBeDeletedException();
+			}
+
+			await _userRepository.DeleteAsync(admin, cancellationToken);
 		}
 	}
 }

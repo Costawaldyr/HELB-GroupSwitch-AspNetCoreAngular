@@ -10,9 +10,11 @@ namespace GroupSwitch.Business.Scraping.Retrieval
         private const string GroupComboContainer = ".ocb_cont";
         private const string GroupComboButton = ".ocb_bouton";
         private const string SelectedWeek = ".calendrier-jour.selected";
+        private const string DisabledAttribute = "aria-disabled";
+        private const string TrueValue = "true";
         private const int ElementWaitMs = 1500;
         private const int LabelPollMs = 100;
-        private const string NoResponseMessage = "Aucune réponse de Hyperplanning avant la fin du délai.";
+        private const string NoResponseMessage = "No response from Hyperplanning before the timeout.";
 
         private readonly IPage _page;
         private readonly ResponseClassifier _classifier;
@@ -86,7 +88,32 @@ namespace GroupSwitch.Business.Scraping.Retrieval
 
         public async Task<bool> HasWeekAsync(int week)
         {
-            return await IsVisibleSoonAsync(WeekOption(week));
+            var option = WeekOption(week);
+
+            return await IsVisibleSoonAsync(option) && await IsEnabledAsync(option);
+        }
+
+        // Hyperplanning shows weeks that are not published yet as disabled: clicking them never answers and waits for the full timeout.
+        public async Task<List<int>> PublishedWeeksAsync(IEnumerable<int> weeks)
+        {
+            var publishedWeeks = new List<int>();
+
+            foreach (var week in weeks)
+            {
+                if (await HasWeekAsync(week))
+                {
+                    publishedWeeks.Add(week);
+                }
+            }
+
+            return publishedWeeks;
+        }
+
+        private async Task<bool> IsEnabledAsync(ILocator option)
+        {
+            var isDisabled = await option.GetAttributeAsync(DisabledAttribute);
+
+            return isDisabled != TrueValue;
         }
 
         public Task<CapturedResponse> SelectWeekAsync(string groupName, int week, CancellationToken cancellationToken)

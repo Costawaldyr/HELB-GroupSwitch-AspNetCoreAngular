@@ -14,9 +14,13 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
 import { USER_ROLE, UserRole } from '../../../core/auth/auth.models';
-import { AdminResponse } from '../../admins/admins.models';
 import { AdminsService } from '../../admins/admins.service';
-import { StudentResponse } from '../students.models';
+import {
+  InitialAssignmentRequest,
+  StudentGroupOption,
+  StudentResponse,
+  StudyBlockOption,
+} from '../students.models';
 import { StudentsService } from '../students.service';
 import {
   EMAIL_MAX_LENGTH,
@@ -26,10 +30,42 @@ import {
   STUDENT_NUMBER_MAX_LENGTH,
   USERNAME_MAX_LENGTH,
 } from './account-form.constants';
-import { FIELD_MESSAGES, SAVE_MESSAGES } from './account-form.messages';
+import {
+  ASSIGNMENT_MESSAGES,
+  FIELD_LABELS,
+  FIELD_MESSAGES,
+  SAVE_MESSAGES,
+  SUCCESS_MESSAGES,
+} from './account-form.messages';
 
 type AccountFormField =
   'studentNumber' | 'firstName' | 'lastName' | 'username' | 'email' | 'password';
+
+interface ProblemBody {
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
+}
+
+const SERVER_FIELDS: Record<string, AccountFormField> = {
+  studentnumber: 'studentNumber',
+  firstname: 'firstName',
+  lastname: 'lastName',
+  username: 'username',
+  email: 'email',
+  password: 'password',
+};
+
+const CONFLICT_KEYWORDS: Partial<Record<AccountFormField, string>> = {
+  username: 'username',
+  email: 'email',
+  studentNumber: 'student number',
+};
+
+interface AssignmentRow extends InitialAssignmentRequest {
+  blockName: string;
+  groupName: string;
+}
 
 @Component({
   selector: 'app-account-form',
@@ -43,7 +79,11 @@ export class AccountForm {
   private readonly adminsService = inject(AdminsService);
 
   readonly isOpen = input(false);
-  readonly saved = output<void>();
+  readonly student = input<StudentResponse | null>(null);
+  readonly studyBlocks = input<StudyBlockOption[]>([]);
+  readonly studentGroups = input<StudentGroupOption[]>([]);
+  readonly saved = output<string>();
+  readonly maybeSaved = output<string>();
   readonly cancelled = output<void>();
 
   private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
@@ -51,8 +91,27 @@ export class AccountForm {
   protected readonly userRoles = USER_ROLE;
   protected readonly selectedRole = signal<UserRole>(USER_ROLE.Student);
   protected readonly isStudent = computed(() => this.selectedRole() === USER_ROLE.Student);
+  protected readonly isEditing = computed(() => this.student() !== null);
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
+  protected readonly serverFieldErrors = signal<Partial<Record<AccountFormField, string>>>({});
+
+  protected readonly assignments = signal<InitialAssignmentRequest[]>([]);
+  protected readonly selectedBlockId = signal<number | null>(null);
+  protected readonly selectedGroupId = signal<number | null>(null);
+  protected readonly assignmentError = signal<string | null>(null);
+
+  protected readonly availableGroups = computed(() =>
+    this.studentGroups().filter((group) => group.studyBlockId === this.selectedBlockId()),
+  );
+
+  protected readonly assignmentRows = computed<AssignmentRow[]>(() =>
+    this.assignments().map((assignment) => ({
+      ...assignment,
+      blockName: this.nameOfBlock(assignment.studyBlockId),
+      groupName: this.nameOfGroup(assignment.studentGroupId),
+    })),
+  );
 
   protected readonly form = this.formBuilder.group({
     studentNumber: ['', [Validators.required, Validators.maxLength(STUDENT_NUMBER_MAX_LENGTH)]],
@@ -93,6 +152,41 @@ export class AccountForm {
     this.updateStudentNumberValidators();
   }
 
+  protected onBlockSelected(value: string): void {
+    this.selectedBlockId.set(this.toId(value));
+    this.selectedGroupId.set(null);
+    this.assignmentError.set(null);
+  }
+
+  protected onGroupSelected(value: string): void {
+    this.selectedGroupId.set(this.toId(value));
+  }
+
+  protected addAssignment(): void {
+    const studyBlockId = this.selectedBlockId();
+    const studentGroupId = this.selectedGroupId();
+
+    if (studyBlockId === null || studentGroupId === null) {
+      return;
+    }
+
+    if (this.assignments().some((assignment) => assignment.studyBlockId === studyBlockId)) {
+      this.assignmentError.set(ASSIGNMENT_MESSAGES.duplicateBlock);
+      return;
+    }
+
+    this.assignments.update((current) => [...current, { studyBlockId, studentGroupId }]);
+    this.selectedBlockId.set(null);
+    this.selectedGroupId.set(null);
+    this.assignmentError.set(null);
+  }
+
+  protected removeAssignment(studyBlockId: number): void {
+    this.assignments.update((current) =>
+      current.filter((assignment) => assignment.studyBlockId !== studyBlockId),
+    );
+  }
+
   protected onSubmit(): void {
     if (this.isSubmitting()) {
       return;
@@ -105,17 +199,23 @@ export class AccountForm {
 
     this.isSubmitting.set(true);
     this.errorMessage.set('');
+    this.serverFieldErrors.set({});
 
-    this.createAccount()
+    this.saveAccount()
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
-        next: () => this.saved.emit(),
-        error: (error: HttpErrorResponse) => this.errorMessage.set(this.toErrorMessage(error)),
+        next: () => this.saved.emit(this.successMessage()),
+        error: (error: HttpErrorResponse) => this.handleSaveError(error),
       });
   }
 
   protected fieldError(field: AccountFormField): string | null {
     const control = this.form.controls[field];
+    const serverError = this.serverFieldErrors()[field];
+
+    if (serverError && control.valid) {
+      return serverError;
+    }
 
     if (!control.touched || control.valid) {
       return null;
@@ -134,19 +234,70 @@ export class AccountForm {
     return FIELD_MESSAGES.tooLong;
   }
 
-  private createAccount(): Observable<StudentResponse | AdminResponse> {
+  private successMessage(): string {
+    if (this.isEditing()) {
+      return SUCCESS_MESSAGES.studentUpdated;
+    }
+    return this.isStudent() ? SUCCESS_MESSAGES.studentCreated : SUCCESS_MESSAGES.adminCreated;
+  }
+
+  private saveAccount(): Observable<unknown> {
+    const student = this.student();
     const { studentNumber, ...accountFields } = this.form.getRawValue();
 
+    if (student !== null) {
+      return this.studentsService.update(student.id, {
+        studentNumber,
+        firstName: accountFields.firstName,
+        lastName: accountFields.lastName,
+        email: accountFields.email,
+      });
+    }
+
     return this.isStudent()
-      ? this.studentsService.create({ ...accountFields, studentNumber })
+      ? this.studentsService.create({
+          ...accountFields,
+          studentNumber,
+          assignments: this.assignments(),
+        })
       : this.adminsService.create(accountFields);
   }
 
   private resetForm(): void {
+    const student = this.student();
+
     this.form.reset();
     this.selectedRole.set(USER_ROLE.Student);
     this.updateStudentNumberValidators();
+    this.updateAccountFieldsAvailability();
+
+    if (student !== null) {
+      this.form.patchValue({
+        studentNumber: student.studentNumber,
+        firstName: student.firstName,
+        lastName: student.lastName,
+        email: student.email,
+      });
+    }
+
+    this.assignments.set([]);
+    this.selectedBlockId.set(null);
+    this.selectedGroupId.set(null);
+    this.assignmentError.set(null);
     this.errorMessage.set('');
+    this.serverFieldErrors.set({});
+  }
+
+  private updateAccountFieldsAvailability(): void {
+    const { username, password } = this.form.controls;
+
+    if (this.isEditing()) {
+      username.disable();
+      password.disable();
+    } else {
+      username.enable();
+      password.enable();
+    }
   }
 
   private updateStudentNumberValidators(): void {
@@ -164,9 +315,76 @@ export class AccountForm {
     studentNumber.updateValueAndValidity();
   }
 
-  private toErrorMessage(error: HttpErrorResponse): string {
-    return error.status === HttpStatusCode.Conflict
-      ? SAVE_MESSAGES.duplicate
-      : SAVE_MESSAGES.failed;
+  private nameOfBlock(studyBlockId: number): string {
+    return this.studyBlocks().find((block) => block.id === studyBlockId)?.name ?? '';
+  }
+
+  private nameOfGroup(studentGroupId: number): string {
+    return this.studentGroups().find((group) => group.id === studentGroupId)?.name ?? '';
+  }
+
+  private toId(value: string): number | null {
+    return value === '' ? null : Number(value);
+  }
+
+  private handleSaveError(error: HttpErrorResponse): void {
+    this.serverFieldErrors.set({});
+    const problem = error.error as ProblemBody | null;
+
+    if (error.status === 0) {
+      this.errorMessage.set(SAVE_MESSAGES.network);
+    } else if (error.status === HttpStatusCode.BadRequest && problem?.errors) {
+      this.applyValidationErrors(problem.errors);
+    } else if (error.status === HttpStatusCode.BadRequest) {
+      this.errorMessage.set(problem?.title ?? problem?.detail ?? SAVE_MESSAGES.rejected);
+    } else if (error.status === HttpStatusCode.Conflict) {
+      this.applyConflict(problem?.title ?? problem?.detail ?? SAVE_MESSAGES.duplicate);
+    } else if (error.status === HttpStatusCode.Unauthorized) {
+      this.errorMessage.set(SAVE_MESSAGES.unauthorized);
+    } else if (error.status === HttpStatusCode.Forbidden) {
+      this.errorMessage.set(SAVE_MESSAGES.forbidden);
+    } else if (error.status === HttpStatusCode.NotFound) {
+      this.errorMessage.set(problem?.title ?? SAVE_MESSAGES.notFound);
+    } else if (error.status >= HttpStatusCode.InternalServerError && !this.isEditing()) {
+      // The API may have persisted the account before failing to build its response.
+      this.maybeSaved.emit(SAVE_MESSAGES.serverMaybeSaved);
+    } else {
+      this.errorMessage.set(SAVE_MESSAGES.server);
+    }
+  }
+
+  private applyValidationErrors(errors: Record<string, string[]>): void {
+    const fieldErrors: Partial<Record<AccountFormField, string>> = {};
+
+    for (const [serverField, messages] of Object.entries(errors)) {
+      const field = SERVER_FIELDS[serverField.toLowerCase()];
+      if (field !== undefined && messages.length > 0) {
+        fieldErrors[field] = messages[0];
+      }
+    }
+
+    this.serverFieldErrors.set(fieldErrors);
+    const labels = Object.keys(fieldErrors).map((field) => FIELD_LABELS[field as AccountFormField]);
+    this.errorMessage.set(
+      labels.length > 0
+        ? `Correct the following fields: ${labels.join(', ')}.`
+        : SAVE_MESSAGES.rejected,
+    );
+  }
+
+  // The API reports duplicates as "The <field> '<value>' is already used."
+  private applyConflict(message: string): void {
+    const lowered = message.toLowerCase();
+    const field = (Object.keys(CONFLICT_KEYWORDS) as AccountFormField[]).find((key) =>
+      lowered.includes(CONFLICT_KEYWORDS[key] ?? '\u0000'),
+    );
+
+    if (field !== undefined) {
+      this.serverFieldErrors.set({ [field]: message });
+      this.errorMessage.set(`${FIELD_LABELS[field]} already in use: ${message}`);
+      return;
+    }
+
+    this.errorMessage.set(message);
   }
 }

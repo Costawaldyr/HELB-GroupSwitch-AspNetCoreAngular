@@ -16,7 +16,7 @@ export const PASSWORD_MESSAGES = {
 
 export const LOGIN_ERROR_MESSAGES = {
   tooManyAttempts: 'Too many login attempts. Please try again later.',
-  invalidCredentials: 'Incorrect email or password.',
+  invalidCredentials: 'Incorrect username or password.',
   serverUnavailable: 'The server is unavailable. Please try again later.',
   unexpected: 'Something went wrong. Please try again.',
 } as const;

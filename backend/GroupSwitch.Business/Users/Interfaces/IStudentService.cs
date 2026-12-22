@@ -13,6 +13,7 @@ namespace GroupSwitch.Business.Users.Interfaces
 	{
 		Task<PagedResult<Student>> GetPageAsync(StudentFilter filter, PageRequest page, CancellationToken cancellationToken);
 		Task<Student> GetByIdAsync(int id, CancellationToken cancellationToken);
+		Task<Student> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 		Task<Student> CreateAsync(NewStudent newStudent, CancellationToken cancellationToken);
 		Task<Student> UpdateAsync(int id, StudentUpdate update, CancellationToken cancellationToken);
 		Task DeleteAsync(int id, CancellationToken cancellationToken);

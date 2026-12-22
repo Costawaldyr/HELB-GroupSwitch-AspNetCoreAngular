@@ -11,5 +11,9 @@ namespace GroupSwitch.Business.Users.Exceptions
 		public StudentNotFoundException(int id) : base($"Student '{id}' was not found.")
 		{
 		}
+
+		public StudentNotFoundException(string identifier) : base($"Student '{identifier}' was not found.")
+		{
+		}
 	}
 }
