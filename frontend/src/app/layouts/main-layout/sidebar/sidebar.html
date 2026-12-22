@@ -1,8 +1,8 @@
-<nav class="sidebar" aria-label="Navigation principale">
+<nav class="sidebar" aria-label="Main navigation">
   @for (section of visibleSections(); track section.title) {
-    <p class="section-title" [class.visually-hidden]="isCollapsed()">{{ section.title }}</p>
+    <p class="section-title" [class.is-hidden]="isCollapsed()">{{ section.title }}</p>
     <ul class="nav-list">
-      @for (item of section.items; track item.path) {
+      @for (item of section.items; track item.label) {
         <li>
           <a
             class="nav-item"
@@ -14,6 +14,11 @@
           >
             <lucide-icon class="nav-icon" [img]="item.icon" [size]="20" aria-hidden="true" />
             <span class="nav-label" [class.visually-hidden]="isCollapsed()">{{ item.label }}</span>
+            @if (badgeFor(item.badge); as count) {
+              <span class="badge" [class.badge-dot]="isCollapsed()">
+                <span [class.visually-hidden]="isCollapsed()">{{ count }}</span>
+              </span>
+            }
           </a>
         </li>
       }
@@ -21,21 +26,50 @@
   }
 
   <div class="sidebar-footer">
+    @if (isAdmin() && !isCollapsed()) {
+      <section class="sync-card" aria-label="Hyperplanning synchronization">
+        <h2>Hyperplanning</h2>
+        <p role="status">{{ sync.message() }}</p>
+        <button type="button" class="sync-button" [disabled]="sync.isRunning()" (click)="sync.start()">
+          <lucide-icon [img]="syncIcon" [size]="14" aria-hidden="true" />
+          {{ sync.isRunning() ? 'Synchronizing…' : 'Synchronize' }}
+        </button>
+      </section>
+    }
+
+    @if (!isAdmin() && !isCollapsed()) {
+      <aside class="sync-card" aria-label="Help">
+        <h2>Need help?</h2>
+        <p>A request concerns a single activity. Your other groups are not changed.</p>
+      </aside>
+    }
+
+    <a
+      class="nav-item"
+      [routerLink]="settingsPath"
+      routerLinkActive="is-active"
+      [attr.title]="isCollapsed() ? 'Settings' : null"
+      (click)="onNavigate()"
+    >
+      <lucide-icon class="nav-icon" [img]="settingsIcon" [size]="20" aria-hidden="true" />
+      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Settings</span>
+    </a>
+
     <button
       type="button"
       class="nav-item"
-      [attr.title]="isCollapsed() ? 'Déconnexion' : null"
+      [attr.title]="isCollapsed() ? 'Sign out' : null"
       (click)="logout()"
     >
       <lucide-icon class="nav-icon" [img]="logoutIcon" [size]="20" aria-hidden="true" />
-      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Déconnexion</span>
+      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Sign out</span>
     </button>
 
     <button
       type="button"
       class="nav-item collapse-button"
       [attr.aria-expanded]="!isCollapsed()"
-      [attr.title]="isCollapsed() ? 'Agrandir le menu' : null"
+      [attr.title]="isCollapsed() ? 'Expand menu' : null"
       (click)="toggleCollapse()"
     >
       <lucide-icon
@@ -44,7 +78,7 @@
         [size]="20"
         aria-hidden="true"
       />
-      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Réduire le menu</span>
+      <span class="nav-label" [class.visually-hidden]="isCollapsed()">Collapse menu</span>
     </button>
   </div>
 </nav>

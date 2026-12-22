@@ -21,7 +21,7 @@ namespace GroupSwitch.Business.Scraping.Services
         {
             var weekRange = _settings.ResolveWeekRange(firstWeek, lastWeek);
 
-            if (!await _scheduleRepository.HasGroupAsync(groupName, cancellationToken))
+            if (!await _scheduleRepository.HasBlockAsync(groupName, cancellationToken))
             {
                 throw new UnknownGroupException(groupName);
             }
@@ -34,6 +34,11 @@ namespace GroupSwitch.Business.Scraping.Services
                 .ToList();
 
             return new GroupScheduleOverview(groupName, _settings.AcademicYear, weeks);
+        }
+
+        public Task<bool> IsBlockOfStudentAsync(Guid userId, string groupName, CancellationToken cancellationToken = default)
+        {
+            return _scheduleRepository.IsBlockAssignedToUserAsync(userId, groupName, cancellationToken);
         }
 
         private WeekSchedule WeekScheduleOf(int week, IReadOnlyList<ScheduledSession> sessions, IReadOnlyList<ScheduleCoverage> coverages)

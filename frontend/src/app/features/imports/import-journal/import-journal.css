@@ -1,0 +1,52 @@
+﻿tr.is-selected {
+  background: #eaf1f8;
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions .link-action + .link-action {
+  margin-left: 12px;
+}
+
+.notice-error {
+  border-color: #e0a0a0;
+  background: #fbeaea;
+  color: #8a1f1f;
+}
+
+.journal {
+  margin-top: 16px;
+}
+
+.journal-list {
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.journal-list li {
+  display: grid;
+  grid-template-columns: 72px 56px 1fr;
+  gap: 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid #e3e8ef;
+}
+
+.journal-list li.is-error {
+  background: #fbeaea;
+  color: #8a1f1f;
+}
+
+.level {
+  color: #5b6b7d;
+  text-transform: uppercase;
+}
+
+.message {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,21 @@
+Matricule;Nom;Prenom;Email;Categories
+900001;Martin;Lea;lea.martin@example.test;
+900002;Dubois;Noah;noah.dubois@example.test;WORKING
+900003;Lambert;Emma;emma.lambert@example.test;
+900004;Peeters;Lucas;lucas.peeters@example.test;REPEAT
+900005;Janssens;Chloe;chloe.janssens@example.test;
+900006;Maes;Louis;louis.maes@example.test;WORKING|SPECIAL
+900007;Jacobs;Alice;alice.jacobs@example.test;
+900008;Mertens;Hugo;hugo.mertens@example.test;ATHLETE
+900009;Willems;Jade;jade.willems@example.test;
+900010;Claes;Arthur;arthur.claes@example.test;
+900011;Goossens;Manon;manon.goossens@example.test;ERASMUS
+900012;Wouters;Nathan;nathan.wouters@example.test;
+900013;De Smet;Sarah;sarah.desmet@example.test;WORKING
+900014;Hermans;Theo;theo.hermans@example.test;
+900015;Aerts;Camille;camille.aerts@example.test;
+900016;Michiels;Adam;adam.michiels@example.test;REPEAT|WORKING
+900017;Vermeulen;Zoe;zoe.vermeulen@example.test;
+900018;Bogaert;Victor;victor.bogaert@example.test;
+900019;Smits;Lina;lina.smits@example.test;SPECIAL
+900020;Hendrickx;Eliot;eliot.hendrickx@example.test;

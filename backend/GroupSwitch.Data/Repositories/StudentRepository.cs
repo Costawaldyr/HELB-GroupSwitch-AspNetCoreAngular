@@ -1,4 +1,4 @@
-﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities;
 using GroupSwitch.Data.Queries;
 using GroupSwitch.Data.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +56,19 @@ namespace GroupSwitch.Data.Repositories
 				.FirstOrDefaultAsync(student => student.Id == id, cancellationToken);
 		}
 
+		public Task<Student?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken)
+		{
+			return _context.Students
+				.AsNoTracking()
+				.Include(student => student.User)
+				.FirstOrDefaultAsync(student => student.UserId == userId, cancellationToken);
+		}
+
+		public Task<Student?> GetByStudentNumberAsync(string studentNumber, CancellationToken cancellationToken)
+		{
+			return _context.Students.FirstOrDefaultAsync(student => student.StudentNumber == studentNumber, cancellationToken);
+		}
+
 		public Task<bool> ExistsByStudentNumberAsync(string studentNumber, CancellationToken cancellationToken)
 		{
 			return _context.Students.AnyAsync(student => student.StudentNumber == studentNumber, cancellationToken);
@@ -81,6 +94,17 @@ namespace GroupSwitch.Data.Repositories
 			}
 
 			await _context.SaveChangesAsync(cancellationToken);
+		}
+
+		public async Task<IReadOnlyList<Student>> GetWithoutAssignmentsAsync(CancellationToken cancellationToken)
+		{
+			return await _context.Students
+				.AsNoTracking()
+				.Include(student => student.User)
+				.Include(student => student.VirtualCategories)
+				.Where(student => !student.Assignments.Any())
+				.OrderBy(student => student.Id)
+				.ToListAsync(cancellationToken);
 		}
 	}
 }

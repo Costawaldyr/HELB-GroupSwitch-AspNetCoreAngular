@@ -8,6 +8,13 @@ export const APP_PATHS = {
   assignments: '/assignments',
   schedules: '/schedules',
   imports: '/imports',
+  importLog: '/import-log',
   exports: '/exports',
   categories: '/categories',
+  myAssignments: '/my-assignments',
+  myRequests: '/my-requests',
+  mySchedule: '/my-schedule',
+  newRequest: '/new-request',
+  settings: '/settings',
+  forbidden: '/forbidden',
 } as const;

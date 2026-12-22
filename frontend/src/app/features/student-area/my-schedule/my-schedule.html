@@ -1,0 +1,50 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>My schedule</h1>
+      <p>All my classes, including those of another block.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn" aria-label="Previous week" (click)="previousWeek()">‹</button>
+      <strong>Week {{ weekNumber() }} · {{ weekLabel() }}</strong>
+      <button type="button" class="btn" aria-label="Next week" (click)="nextWeek()">›</button>
+      <button type="button" class="btn" (click)="goToCurrentWeek()">This week</button>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  @if (!hasAssignments()) {
+    <p class="empty-state">You have no assignment yet, so there is no schedule to show.</p>
+  } @else {
+    <section class="filters" aria-label="Schedule filters">
+      <label class="field">
+        <span>Study block</span>
+        <select (change)="onBlockChange($event)">
+          <option value="all" [selected]="!isSingleBlock()">All my blocks</option>
+          @for (assignment of assignments(); track assignment.assignmentId) {
+            <option [value]="assignment.studyBlockId" [selected]="selectedBlock() === '' + assignment.studyBlockId">
+              {{ assignment.studyBlockName }} · my group {{ assignment.groupName }}
+            </option>
+          }
+        </select>
+      </label>
+
+    </section>
+
+    @if (note(); as message) {
+      <p class="notice">{{ message }}</p>
+    }
+
+    <p class="card-note">{{ sessions().length }} sessions this week. Schedule conflicts are not computed on this page: no conflict information means unknown, not conflict-free.</p>
+
+    <section class="card" [attr.aria-busy]="isLoading()">
+      @if (isLoading()) {
+        <p class="empty-state">Loading schedule…</p>
+      }
+      <app-timetable [sessions]="sessions()" />
+    </section>
+  }
+</section>

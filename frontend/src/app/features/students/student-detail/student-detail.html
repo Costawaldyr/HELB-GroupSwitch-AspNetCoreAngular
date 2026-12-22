@@ -1,0 +1,317 @@
+<section class="student-detail-page">
+  <button type="button" class="back-link" (click)="goBack()">
+    <lucide-icon [img]="icons.back" [size]="16" aria-hidden="true" />
+    Back to the list
+  </button>
+
+  @if (isLoading()) {
+    <p class="page-state" role="status">Loading student record…</p>
+  } @else if (errorMessage(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  } @else if (student(); as currentStudent) {
+    <header class="detail-heading">
+      <div>
+        <h1>{{ fullName() }}</h1>
+        <p>Students / Student record</p>
+      </div>
+      <div class="heading-actions">
+        <button
+          type="button"
+          class="button-secondary button-danger-outline"
+          (click)="askToDelete()"
+        >
+          <lucide-icon [img]="icons.delete" [size]="15" aria-hidden="true" />
+          Delete
+        </button>
+        <button type="button" class="button-primary" (click)="openAccountForm()">
+          <lucide-icon [img]="icons.edit" [size]="15" aria-hidden="true" />
+          Edit
+        </button>
+      </div>
+    </header>
+
+    <section class="identity-card" aria-label="Student information">
+      <span class="identity-avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="identity-info">
+        <h2>{{ fullName() }}</h2>
+        <p>
+          {{ currentStudent.email }} <span aria-hidden="true">·</span> Student number
+          {{ currentStudent.studentNumber }}
+        </p>
+        <div class="identity-meta">
+          <span class="meta-pill">{{ blockSummary() }}</span>
+          <span class="meta-pill">{{ assignmentCountLabel() }}</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <div class="detail-main-column">
+        <section class="panel assignments-panel">
+          <header class="panel-heading">
+            <div class="panel-title-icon icon-purple">
+              <lucide-icon [img]="icons.assignment" [size]="16" aria-hidden="true" />
+            </div>
+            <h2>Assignments by block</h2>
+          </header>
+
+          @if (currentStudent.assignments.length > 0) {
+            <div class="assignment-list">
+              @for (assignment of currentStudent.assignments; track assignment.studyBlockId) {
+                <article class="assignment-row">
+                  <span class="block-pill">{{ assignment.studyBlockName }}</span>
+                  <div class="assignment-group">
+                    <span class="column-label">Group</span>
+                    <strong>{{ assignment.studentGroupName }}</strong>
+                  </div>
+                  <div class="capacity-column">
+                    <span class="column-label">Capacity used</span>
+                    @if (groupCapacityLabel(assignment); as capacityLabel) {
+                      <div class="capacity-value">
+                        <span class="capacity-track" aria-hidden="true">
+                          <span
+                            class="capacity-fill"
+                            [class.fill-high]="(capacityPercent(assignment) ?? 0) >= 90"
+                            [style.width.%]="capacityPercent(assignment)"
+                          ></span>
+                        </span>
+                        <span>{{ capacityLabel }}</span>
+                      </div>
+                    } @else {
+                      <span class="muted">Not provided</span>
+                    }
+                  </div>
+                  <div class="assignment-action">
+                    @if (editingAssignmentBlockId() === assignment.studyBlockId) {
+                      <div class="assignment-editor">
+                        @if (isLoadingGroups()) {
+                          <span class="muted">Loading groups…</span>
+                        } @else {
+                          <label
+                            class="visually-hidden"
+                            [for]="'group-select-' + assignment.studyBlockId"
+                          >
+                            New group for {{ assignment.studyBlockName }}
+                          </label>
+                          <select
+                            [id]="'group-select-' + assignment.studyBlockId"
+                            #groupSelect
+                            [value]="selectedGroupId()"
+                            (change)="onGroupSelected(groupSelect.value)"
+                          >
+                            @for (group of assignmentGroups(); track group.id) {
+                              <option [value]="group.id">{{ group.name }}</option>
+                            }
+                          </select>
+                          <button
+                            type="button"
+                            class="save-assignment"
+                            [disabled]="selectedGroupId() === null || isSavingAssignment()"
+                            (click)="saveAssignment(assignment)"
+                          >
+                            <lucide-icon [img]="icons.check" [size]="14" aria-hidden="true" />
+                            {{ isSavingAssignment() ? 'Saving…' : 'Save' }}
+                          </button>
+                          <button
+                            type="button"
+                            class="cancel-link"
+                            (click)="cancelAssignmentEdit()"
+                          >
+                            Cancel
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <button
+                        type="button"
+                        class="change-link"
+                        (click)="startAssignmentEdit(assignment)"
+                      >
+                        <lucide-icon [img]="icons.assignment" [size]="14" aria-hidden="true" />
+                        Change group
+                      </button>
+                      <button type="button" class="cancel-link" (click)="askToRemove(assignment)">
+                        Remove
+                      </button>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <p class="empty-state">No assignments recorded for this student.</p>
+          }
+
+          @if (isAddingAssignment()) {
+            <div class="assignment-editor">
+              <label class="visually-hidden" for="new-block-select">Study block</label>
+              <select id="new-block-select" #newBlockSelect (change)="onNewBlockSelected(newBlockSelect.value)">
+                <option value="">Choose a block</option>
+                @for (block of freeBlocks(); track block.id) {
+                  <option [value]="block.id">{{ block.name }}</option>
+                }
+              </select>
+              <label class="visually-hidden" for="new-group-select">Group</label>
+              <select id="new-group-select" #newGroupSelect (change)="onNewGroupSelected(newGroupSelect.value)">
+                <option value="">Choose a group</option>
+                @for (group of newBlockGroups(); track group.id) {
+                  <option [value]="group.id">{{ group.name }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="save-assignment"
+                [disabled]="newGroupId() === null || isSavingAssignment()"
+                (click)="saveNewAssignment()"
+              >
+                {{ isSavingAssignment() ? 'Saving…' : 'Add' }}
+              </button>
+              <button type="button" class="cancel-link" (click)="cancelAddAssignment()">Cancel</button>
+            </div>
+          } @else {
+            <button type="button" class="change-link" (click)="startAddAssignment()">Add to a block</button>
+          }
+
+          @if (assignmentErrorMessage(); as message) {
+            <p class="inline-error" role="alert">{{ message }}</p>
+          }
+          <p class="integrity-note">
+            <lucide-icon [img]="icons.check" [size]="14" aria-hidden="true" />
+            Editing one assignment does not change the student's other assignments.
+          </p>
+        </section>
+
+        <section class="panel history-panel">
+          <header class="panel-heading">
+            <div class="panel-title-icon icon-blue">
+              <lucide-icon [img]="icons.schedule" [size]="16" aria-hidden="true" />
+            </div>
+            <h2>Request history</h2>
+          </header>
+          @if (requestHistory().length === 0) {
+            <p class="empty-state">This student has not sent any request.</p>
+          } @else {
+            <div class="assignment-list">
+              @for (request of requestHistory(); track request.id) {
+                <article class="assignment-row">
+                  <span class="block-pill">{{ blockNameOf(request.studyBlockId) }}</span>
+                  <div class="assignment-group">
+                    <span class="column-label">Change</span>
+                    <strong>{{ groupNameOf(request.fromGroupId) }} → {{ groupNameOf(request.toGroupId) }}</strong>
+                  </div>
+                  <div class="assignment-group">
+                    <span class="column-label">Reason</span>
+                    <span>{{ request.reason }}</span>
+                  </div>
+                  <div class="assignment-action">
+                    <span class="meta-pill">{{ request.status }}</span>
+                    <span class="muted">{{ request.createdAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="detail-side-column">
+        <section class="panel categories-panel">
+          <header class="panel-heading">
+            <div class="panel-title-icon icon-purple">
+              <lucide-icon [img]="icons.student" [size]="16" aria-hidden="true" />
+            </div>
+            <h2>Virtual categories</h2>
+          </header>
+          @if (isEditingCategories()) {
+            <div class="category-list">
+              @for (category of allCategories(); track category.id) {
+                <label class="category-pill">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedCategoryIds().has(category.id)"
+                    (change)="toggleCategory(category.id)"
+                  />
+                  {{ category.name }}
+                </label>
+              } @empty {
+                <span class="muted">No category exists yet. Create them in « Virtual categories ».</span>
+              }
+            </div>
+            <div class="assignment-editor">
+              <button type="button" class="save-assignment" (click)="saveCategories()">Save</button>
+              <button type="button" class="cancel-link" (click)="cancelCategoryEdit()">Cancel</button>
+            </div>
+          } @else {
+            <div class="category-list">
+              @for (category of currentStudent.virtualCategories; track category.id) {
+                <span class="category-pill">{{ category.name }}</span>
+              } @empty {
+                <span class="muted">No categories</span>
+              }
+            </div>
+            <button type="button" class="change-link" (click)="startCategoryEdit()">Edit categories</button>
+          }
+          <p class="panel-caption">
+            Administrative categories: they help with distribution and do not replace
+            assignments.
+          </p>
+        </section>
+
+        <section class="panel schedule-panel">
+          <header class="panel-heading">
+            <div class="panel-title-icon icon-red">
+              <lucide-icon [img]="icons.warning" [size]="16" aria-hidden="true" />
+            </div>
+            <h2>Schedule conflicts</h2>
+            <span class="status-pill status-unknown">Not verified</span>
+          </header>
+          <p class="schedule-note">
+            A conflict cannot be confirmed from this record: the imported schedules and their
+            coverage must be checked.
+          </p>
+          <a class="schedule-link" [routerLink]="schedulesPath">
+            <lucide-icon [img]="icons.schedule" [size]="14" aria-hidden="true" />
+            View schedules
+          </a>
+        </section>
+      </aside>
+    </div>
+
+    @if (deletionErrorMessage(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    <app-account-form
+      [isOpen]="isAccountFormOpen()"
+      [student]="currentStudent"
+      (saved)="onAccountSaved()"
+      (cancelled)="closeAccountForm()"
+    />
+
+    <app-confirm-dialog
+      [isOpen]="assignmentToRemove() !== null"
+      title="Remove assignment"
+      [message]="
+        'Remove ' + fullName() + ' from block ' + (assignmentToRemove()?.studyBlockName ?? '') + '? The change requests of this assignment are removed too. The other assignments are not changed.'
+      "
+      confirmLabel="Remove"
+      [isDanger]="true"
+      [isBusy]="isRemoving()"
+      (confirmed)="confirmRemove()"
+      (cancelled)="cancelRemove()"
+    />
+
+    <app-confirm-dialog
+      [isOpen]="isDeleteDialogOpen()"
+      title="Delete student"
+      [message]="
+        'Deleting ' + fullName() + ' is permanent. This action cannot be undone.'
+      "
+      confirmLabel="Delete"
+      [isDanger]="true"
+      [isBusy]="isDeleting()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="cancelDelete()"
+    />
+  }
+</section>

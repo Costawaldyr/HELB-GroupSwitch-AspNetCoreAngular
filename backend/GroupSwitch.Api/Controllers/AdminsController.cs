@@ -1,5 +1,4 @@
-﻿using GroupSwitch.Api.Dto;
-using GroupSwitch.Api.Security;
+﻿using GroupSwitch.Api.Security;
 using GroupSwitch.Business.Common.Exceptions;
 using GroupSwitch.Business.Users.Exceptions;
 using GroupSwitch.Business.Users.Interfaces;
@@ -8,6 +7,7 @@ using GroupSwitch.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using GroupSwitch.Api.Dto.Auth;
 
 namespace GroupSwitch.Api.Controllers
 {
@@ -79,11 +79,56 @@ namespace GroupSwitch.Api.Controllers
 			{
 				_logger.LogWarning("Admin creation refused for admin {CurrentAdminId}: duplicate value.", currentAdminId);
 
-				return Conflict(new ProblemDetails 
+				return Conflict(new ProblemDetails
 				{
-					Title = exception.Message 
+					Title = exception.Message
 				});
 			}
+		}
+
+		// Self-service only: an admin manages their own account, never another admin's, so the id
+		// always comes from the JWT, never from the URL.
+		[HttpPut]
+		[Route("me")]
+		[ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+		[ProducesResponseType(StatusCodes.Status400BadRequest)]
+		[ProducesResponseType(StatusCodes.Status409Conflict)]
+		public async Task<ActionResult<UserResponse>> UpdateMe(UpdateAdminRequest request, CancellationToken cancellationToken)
+		{
+			Guid currentAdminId = CurrentAdminId();
+
+			try
+			{
+				AdminUpdate update = new AdminUpdate(request.Email, request.FirstName, request.LastName);
+				User admin = await _userService.UpdateAdminAsync(currentAdminId, update, cancellationToken);
+				return Ok(UserResponse.FromEntity(admin));
+			}
+			catch (DuplicateValueException exception)
+			{
+				return Conflict(new ProblemDetails
+				{
+					Title = exception.Message
+				});
+			}
+		}
+
+		[HttpDelete]
+		[Route("me")]
+		[ProducesResponseType(StatusCodes.Status204NoContent)]
+		[ProducesResponseType(StatusCodes.Status409Conflict)]
+		public async Task<IActionResult> DeleteMe(CancellationToken cancellationToken)
+		{
+			Guid currentAdminId = CurrentAdminId();
+
+			await _userService.DeleteAdminAsync(currentAdminId, cancellationToken);
+			_logger.LogInformation("Admin {CurrentAdminId} deleted their own account.", currentAdminId);
+
+			return NoContent();
+		}
+
+		private Guid CurrentAdminId()
+		{
+			return Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 		}
 	}
 }

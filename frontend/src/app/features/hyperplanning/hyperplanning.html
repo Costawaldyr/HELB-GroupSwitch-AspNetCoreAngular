@@ -1,9 +1,11 @@
 <header class="page-header">
-  <h1>Hyperplanning schedule</h1>
-  <p>Pick a group and a week to see its timetable.</p>
+  <div>
+    <h1>Hyperplanning schedules</h1>
+    <p>Retrieved by scraping, converted to the internal model and checked in C#. Pick a group and a week.</p>
+  </div>
 </header>
 
-<section class="toolbar" aria-label="Schedule filters">
+<section class="toolbar card" aria-label="Schedule filters">
   <label class="field">
     <span>Group</span>
     <select (change)="onGroupChange($any($event.target).value)">
@@ -16,26 +18,40 @@
   <div class="field">
     <span>Week {{ weekNumber() }}</span>
     <div class="week-stepper">
-      <button type="button" class="icon-button" aria-label="Previous week" (click)="previousWeek()">
+      <button type="button" class="btn btn-small" aria-label="Previous week" (click)="previousWeek()">
         ‹
       </button>
       <strong class="week-label">{{ weekLabel() }}</strong>
-      <button type="button" class="icon-button" aria-label="Next week" (click)="nextWeek()">
+      <button type="button" class="btn btn-small" aria-label="Next week" (click)="nextWeek()">
         ›
       </button>
-      <button type="button" class="button-secondary" (click)="goToCurrentWeek()">This week</button>
+      <button type="button" class="btn btn-small" (click)="goToCurrentWeek()">This week</button>
     </div>
   </div>
 
+  <label class="field">
+    <span>Import from week</span>
+    <input type="number" min="1" max="55" [value]="importFirstWeek()" (input)="onImportWeekChange('first', $event)" />
+  </label>
+
+  <label class="field">
+    <span>to week</span>
+    <input type="number" min="1" max="55" [value]="importLastWeek()" (input)="onImportWeekChange('last', $event)" />
+  </label>
+
   <button
     type="button"
-    class="button-primary"
-    [disabled]="!hasSelection() || isImporting()"
+    class="btn btn-primary"
+    [disabled]="!hasSelection() || isImporting() || importRangeError() !== ''"
     (click)="importSchedule()"
   >
-    {{ isImporting() ? 'Importing…' : 'Import schedule' }}
+    {{ isImporting() ? 'Importing…' : 'Import weeks ' + importFirstWeek() + ' to ' + importLastWeek() }}
   </button>
 </section>
+
+@if (importRangeError()) {
+  <p class="alert" role="alert">{{ importRangeError() }}</p>
+}
 
 <div class="legend-bar">
   <ul class="legend" aria-label="Legend">

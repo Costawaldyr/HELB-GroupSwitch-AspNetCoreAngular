@@ -24,6 +24,7 @@ function toScheduledSession(
     teacher: session.teacher,
     studyBlockNumber: NO_STUDY_BLOCK,
     groupName,
+    subGroupName: session.groupName,
     room: session.room,
     dayOfWeek: new Date(session.start).getDay(),
     startTime: toTimeText(session.start),

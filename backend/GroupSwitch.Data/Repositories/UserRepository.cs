@@ -1,4 +1,5 @@
 ﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Data.Entities.Enums;
 using GroupSwitch.Data.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -18,19 +19,19 @@ namespace GroupSwitch.Data.Repositories
             _dbContext = context;
         }
 
-        public Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken)
+        public async Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken)
         {
-            return _dbContext.Users.FirstOrDefaultAsync(user => user.Username == username, cancellationToken);
+            return await _dbContext.Users.FirstOrDefaultAsync(user => user.Username == username, cancellationToken);
         }
 
-        public Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken)
+        public async Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken)
         {
-            return _dbContext.Users.AnyAsync(user => user.Username == username, cancellationToken);
+            return await _dbContext.Users.AnyAsync(user => user.Username == username, cancellationToken);
         }
 
-        public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken)
+        public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken)
         {
-            return _dbContext.Users.AnyAsync(user => user.Email == email, cancellationToken);
+            return await _dbContext.Users.AnyAsync(user => user.Email == email, cancellationToken);
         }
 
         public async Task AddAsync(User user, CancellationToken cancellationToken)
@@ -39,9 +40,25 @@ namespace GroupSwitch.Data.Repositories
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
-            return _dbContext.Users.FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+            return await _dbContext.Users.FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+        }
+
+        public Task<int> CountByRoleAsync(UserRole role, CancellationToken cancellationToken)
+        {
+            return _dbContext.Users.CountAsync(user => user.Role == role, cancellationToken);
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            return _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task DeleteAsync(User user, CancellationToken cancellationToken)
+        {
+            _dbContext.Users.Remove(user);
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
     }
 }

@@ -6,9 +6,21 @@
 
 node_modules/
 .angular/
+dist/
+coverage/
 
-# dotenv files
-.env
+# Local environment files and secrets
+.env*
+!.env.example
+!.env.*.example
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+*.key
+*.pem
+
+.claude/
+CLAUDE.md
+AGENTS.md
 
 # User-specific files
 *.rsuser
@@ -68,6 +80,7 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+TestResults/
 
 # Tye
 .tye/

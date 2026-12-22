@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RealtimeService } from '../../core/realtime/realtime.service';
 import { Subscription, TimeoutError, switchMap } from 'rxjs';
 import { academicWeekOf } from './academic-week';
 import {
@@ -18,6 +19,10 @@ const ONE_WEEK = 1;
 const NO_SESSIONS = 0;
 const NO_ERROR = '';
 const NOT_FOUND_STATUS = 404;
+const DEFAULT_IMPORT_FIRST_WEEK = 1;
+const DEFAULT_IMPORT_LAST_WEEK = 20;
+const MIN_WEEK = 1;
+const MAX_WEEK = 55;
 const LOADABLE_IMPORT_STATUSES: readonly ImportStatus[] = ['Finished', 'PartiallyCompleted'];
 const LOAD_GROUPS_ERROR = 'Unable to load groups.';
 const LOAD_SCHEDULE_ERROR = 'Unable to load the schedule for this week.';
@@ -58,6 +63,8 @@ function describeImportError(error: unknown): string {
   styleUrl: './hyperplanning.css',
 })
 export class Hyperplanning implements OnInit {
+  private readonly realtime = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly hyperplanningService = inject(HyperplanningService);
   private scheduleRequest?: Subscription;
   private importRequest?: Subscription;
@@ -70,6 +77,19 @@ export class Hyperplanning implements OnInit {
   protected readonly isImporting = signal(false);
   protected readonly errorMessage = signal(NO_ERROR);
   protected readonly importDetails = signal<ImportDetailsDto | null>(null);
+
+  protected readonly importFirstWeek = signal(DEFAULT_IMPORT_FIRST_WEEK);
+  protected readonly importLastWeek = signal(DEFAULT_IMPORT_LAST_WEEK);
+  protected readonly importRangeError = computed(() => {
+    const first = this.importFirstWeek();
+    const last = this.importLastWeek();
+
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < MIN_WEEK || last > MAX_WEEK) {
+      return `Weeks must be whole numbers between ${MIN_WEEK} and ${MAX_WEEK}.`;
+    }
+
+    return first > last ? 'The first week must not be after the last week.' : NO_ERROR;
+  });
 
   protected readonly weekNumber = computed(() => academicWeekOf(this.weekStart()));
   protected readonly weekLabel = computed(() => formatWeekRange(this.weekStart()));
@@ -99,6 +119,7 @@ export class Hyperplanning implements OnInit {
   );
 
   ngOnInit(): void {
+    this.realtime.refreshOnChange(this.destroyRef, () => { this.loadSchedule(); });
     this.hyperplanningService.getGroups().subscribe({
       next: (groupNames) => {
         this.groups.set(groupNames);
@@ -125,8 +146,13 @@ export class Hyperplanning implements OnInit {
     this.loadSchedule();
   }
 
+  protected onImportWeekChange(target: 'first' | 'last', event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    (target === 'first' ? this.importFirstWeek : this.importLastWeek).set(value);
+  }
+
   protected importSchedule(): void {
-    if (!this.hasSelection() || this.isImporting()) {
+    if (!this.hasSelection() || this.isImporting() || this.importRangeError() !== NO_ERROR) {
       return;
     }
 
@@ -134,10 +160,13 @@ export class Hyperplanning implements OnInit {
     this.errorMessage.set(NO_ERROR);
     this.importDetails.set(null);
 
-    const week = this.weekNumber();
-    const query = { group: this.selectedGroup(), firstWeek: week, lastWeek: week };
+    const query = {
+      group: this.selectedGroup(),
+      firstWeek: this.importFirstWeek(),
+      lastWeek: this.importLastWeek(),
+    };
 
-    this.importRequest = this.hyperplanningService
+    this.importRequest =this.hyperplanningService
       .startImport(query)
       .pipe(switchMap((run) => this.hyperplanningService.pollImport(run.id)))
       .subscribe({

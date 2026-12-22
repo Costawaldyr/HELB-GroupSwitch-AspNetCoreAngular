@@ -38,7 +38,9 @@ namespace GroupSwitch.Business.Scraping.Services
 
         public async Task<ImportRun> StartAsync(ImportRequest request, CancellationToken cancellationToken = default)
         {
-            var weekRange = _settings.ResolveWeekRange(request.FirstWeek, request.LastWeek);
+            // Without an explicit first week, past weeks are skipped: only today's week and the following ones matter.
+            var firstWeek = request.FirstWeek ?? _settings.CurrentWeek(DateTime.UtcNow);
+            var weekRange = _settings.ResolveWeekRange(firstWeek, request.LastWeek);
 
             if (request.GroupName is not null)
             {

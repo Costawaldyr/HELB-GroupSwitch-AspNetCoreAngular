@@ -1,0 +1,141 @@
+:host {
+  display: block;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot-b3 {
+  background: var(--color-navy);
+}
+
+.dot-b2 {
+  background: #0e7490;
+}
+
+.dot-conflict {
+  background: var(--color-danger);
+}
+
+.calendar {
+  gap: 0;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.calendar-head,
+.calendar-body {
+  display: grid;
+  grid-template-columns: 56px repeat(5, minmax(120px, 1fr));
+  min-width: 760px;
+}
+
+.calendar-head strong {
+  padding: 12px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.hours {
+  display: flex;
+  flex-direction: column;
+}
+
+.hours span {
+  height: 48px;
+  padding: 2px 8px 0 0;
+  font-size: 11px;
+  text-align: right;
+  color: var(--color-text-muted);
+}
+
+.day-column {
+  position: relative;
+  border-left: 1px solid var(--color-border-soft);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 47px,
+    var(--color-border-soft) 47px,
+    var(--color-border-soft) 48px
+  );
+}
+
+.course {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-left: 3px solid var(--color-navy);
+  border-radius: 2px;
+  background: var(--color-gold-soft);
+  color: var(--color-navy);
+  font-size: 11px;
+}
+
+.course strong {
+  font-size: 12px;
+}
+
+.course.is-b2 {
+  border-left-color: #0e7490;
+  background: #e0f2f6;
+  color: #0e7490;
+}
+
+.course.is-conflict {
+  border-left-color: var(--color-danger);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+.alert {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-control);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+  font-size: 13px;
+}
+
+.alert span {
+  font-size: 11px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.notice-error {
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}

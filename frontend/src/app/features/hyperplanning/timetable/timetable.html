@@ -22,8 +22,15 @@
             [style.--course-hue]="courseHueOf(placement.session)"
             [style.top.px]="placement.top"
             [style.height.px]="placement.height"
+            [style.left]="'calc(' + (placement.lane * 100) / placement.lanes + '% + 3px)'"
+            [style.width]="'calc(' + 100 / placement.lanes + '% - 6px)'"
           >
-            <strong>{{ placement.session.title }}</strong>
+            <strong>
+              {{ placement.session.title }}
+              @if (placement.session.subGroupName) {
+                <span class="subgroup">· Group {{ placement.session.subGroupName }}</span>
+              }
+            </strong>
             @if (placement.session.teacher) {
               <span class="teacher">{{ placement.session.teacher }}</span>
             }

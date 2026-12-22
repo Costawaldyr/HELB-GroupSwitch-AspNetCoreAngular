@@ -1,5 +1,5 @@
-﻿using GroupSwitch.Api.Dtos;
-using GroupSwitch.Data.Entities;
+﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Api.Dto.Imports;
 
 namespace GroupSwitch.Api.Mapping
 {
@@ -25,11 +25,12 @@ namespace GroupSwitch.Api.Mapping
 
         public ImportDetailsDto ToDetailsDto(ImportRun run)
         {
-            var log = run.LogEntriesList
-                .OrderBy(entry => entry.Id)
-                .Select(entry => new ImportLogDto(entry.Moment, entry.Level, entry.Message));
+			List<ImportLogDto> log = run.LogEntriesList
+				.OrderBy(entry => entry.Id)
+				.Select(entry => new ImportLogDto(entry.Moment, entry.Level, entry.Message))
+				.ToList();
 
-            return new ImportDetailsDto(ToDto(run), log);
+			return new ImportDetailsDto(ToDto(run), log);
         }
     }
 }

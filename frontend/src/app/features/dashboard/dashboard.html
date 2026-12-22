@@ -1,1 +1,355 @@
-<p>dashboard works!</p>
+@if (isAdmin()) {
+  <section class="page">
+    <header class="page-header">
+      <div>
+        <h1>Dashboard</h1>
+        <p>Overview · Academic year 2026–2027</p>
+      </div>
+      <div class="page-actions">
+        <label class="visually-hidden" for="block-filter">Block</label>
+        <select id="block-filter" class="btn select-button" (change)="selectBlock($event)">
+          @for (block of blocks(); track block.id) {
+            <option [value]="block.id" [selected]="block.id === selectedBlockId()">Block: {{ block.name }}</option>
+          }
+          <option value="" [selected]="selectedBlockId() === null">Block: All</option>
+        </select>
+        <a class="btn" [routerLink]="paths.imports">Import CSV</a>
+        <a class="btn btn-primary" [routerLink]="paths.assignments">Generate distribution</a>
+      </div>
+    </header>
+
+    @if (errorMessage(); as message) {
+      <p class="notice" role="status">{{ message }}</p>
+    }
+
+    <section class="stats" aria-label="Indicators">
+      <article class="card stat-card">
+        <span>Students</span>
+        <strong>{{ studentCount() ?? '—' }}</strong>
+        <small>registered in the application</small>
+      </article>
+      <article class="card stat-card">
+        <span>Pending requests</span>
+        <strong>{{ pendingRequestCount() }}</strong>
+        <small>{{ pendingToday() }} received today</small>
+      </article>
+      <article class="card stat-card">
+        <span>Swap cycles detected</span>
+        <strong>{{ swapCycleCount() ?? '—' }}</strong>
+        <small>
+          @if (swapStudentCount(); as students) {
+            involving {{ students }} students
+          } @else if (swapCycleCount() === null) {
+            not available at the moment
+          } @else {
+            no swap proposal
+          }
+        </small>
+      </article>
+      <article class="card stat-card">
+        <span>Schedule conflicts</span>
+        <strong>{{ scheduleConflictCount() ?? '—' }}</strong>
+        <small>
+          @if (scheduleConflictCount() === null) {
+            not available yet
+          } @else if (scheduleConflictCount()! > 0) {
+            pending request(s) with an overlap
+          } @else {
+            no known conflict
+          }
+        </small>
+      </article>
+    </section>
+
+    <div class="row">
+      <section class="card">
+        <header class="card-header">
+          <h2>Recent requests</h2>
+          <a class="link-action" [routerLink]="paths.requests">View all requests →</a>
+        </header>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Student</th>
+                <th scope="col">Change</th>
+                <th scope="col">Date</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (request of recentRequests(); track request.id) {
+                <tr>
+                  <td>{{ request.studentName }}<small>{{ request.blockName }}</small></td>
+                  <td>
+                    <span class="change">
+                      <span class="pill">{{ request.fromGroupName }}</span>
+                      <span class="pill pill-blue">{{ request.toGroupName }}</span>
+                    </span>
+                  </td>
+                  <td>{{ request.createdAtUtc | date: 'dd/MM HH:mm' }}</td>
+                  <td><span class="status status-pending">Pending</span></td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="empty-state">No pending requests.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card is-side">
+        <header class="card-header">
+          <h2>Proposed swap cycle</h2>
+          @if (firstProposal(); as proposal) {
+            <span class="pill pill-blue">{{ proposal.studyBlockName }}</span>
+          }
+        </header>
+        @if (firstProposal(); as proposal) {
+          <p class="card-note">
+            {{ proposal.steps.length }} pending requests form a cycle. The other assignments of these students stay unchanged.
+          </p>
+          <ul class="steps">
+            @for (step of proposal.steps; track step.changeRequestId) {
+              <li>
+                <span>{{ step.studentName }}</span>
+                <span class="pill">{{ step.fromGroupName }}</span>
+                <span class="pill pill-blue">{{ step.toGroupName }}</span>
+              </li>
+            }
+          </ul>
+          <a class="btn btn-primary" [routerLink]="paths.swaps">Review swap proposals</a>
+        } @else if (swapProposals() === null) {
+          <p class="empty-state">Swap proposals are not available at the moment.</p>
+        } @else {
+          <p class="empty-state">No swap cycle detected.</p>
+        }
+      </section>
+    </div>
+
+    <section class="card block-overview" aria-labelledby="overview-title">
+      <header class="card-header">
+        <h2 id="overview-title">Blocks overview</h2>
+        @if (families().length > 0) {
+          <label class="overview-filter">
+            <span class="visually-hidden">Programme</span>
+            <select class="btn select-button" (change)="selectFamily($event)">
+              @for (family of families(); track family) {
+                <option [value]="family" [selected]="family === activeFamily()">{{ family }}</option>
+              }
+            </select>
+          </label>
+        }
+      </header>
+
+      @if (blockOverviews().length === 0) {
+        <p class="empty-state">No block with groups yet.</p>
+      } @else {
+        <div class="overview-grid">
+          @for (overview of blockOverviews(); track overview.block.id) {
+            <article class="overview-block">
+              <header class="overview-head">
+                <h3>{{ overview.block.name }}</h3>
+                <a class="link-action" [routerLink]="paths.groups" [queryParams]="{ block: overview.block.id }">Open →</a>
+              </header>
+              <dl class="overview-stats">
+                <div><dt>Students</dt><dd>{{ overview.studentCount }}</dd></div>
+                <div><dt>Groups</dt><dd>{{ overview.groups.length }}</dd></div>
+                <div><dt>Capacity</dt><dd>{{ overview.totalCapacity > 0 ? overview.totalCapacity : '—' }}</dd></div>
+                <div><dt>Pending requests</dt><dd>{{ overview.pendingRequests }}</dd></div>
+                <div><dt>Swap cycles</dt><dd>{{ swapCycleCount() === null ? '—' : overview.swapCycles }}</dd></div>
+                <div><dt>Full groups</dt><dd>{{ overview.fullGroups }}</dd></div>
+              </dl>
+              <div class="capacity-list">
+                @for (group of overview.groups; track group.id) {
+                  <div class="capacity-row">
+                    <span class="capacity-label">{{ group.name }}</span>
+                    <span class="capacity-track">
+                      <span
+                        class="capacity-fill"
+                        [class.is-full]="isFull(group)"
+                        [class.is-almost-full]="isAlmostFull(group)"
+                        [style.width.%]="capacityPercentFor(group)"
+                      ></span>
+                    </span>
+                    <strong class="capacity-count" [class.is-full]="isFull(group)">
+                      {{ group.assignedCount }} / {{ group.capacity ?? '—' }}
+                    </strong>
+                  </div>
+                } @empty {
+                  <p class="empty-state">No group in this block.</p>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="row">
+      <section class="card">
+        <header class="card-header">
+          <h2>Group capacity</h2>
+        </header>
+        @if (visibleGroups().length > 0) {
+          <div class="capacity-list">
+            @for (group of visibleGroups(); track group.id) {
+              <div class="capacity-row">
+                <span class="capacity-label">{{ group.name }}</span>
+                <span class="capacity-track">
+                  <span
+                    class="capacity-fill"
+                    [class.is-full]="isFull(group)"
+                    [class.is-almost-full]="isAlmostFull(group)"
+                    [style.width.%]="capacityPercentFor(group)"
+                  ></span>
+                </span>
+                <strong class="capacity-count" [class.is-full]="isFull(group)">
+                  {{ group.assignedCount }} / {{ group.capacity ?? '—' }}
+                </strong>
+              </div>
+            }
+          </div>
+          <p class="card-note">A full group prevents a direct change: the system looks for a swap.</p>
+        } @else {
+          <p class="empty-state">No group data available.</p>
+        }
+      </section>
+
+      <section class="card is-side">
+        <header class="card-header">
+          <h2>Schedule conflicts</h2>
+        </header>
+        @if (scheduleConflicts(); as conflicts) {
+          @if (conflicts.length > 0) {
+            <ul class="steps">
+              @for (conflict of conflicts; track conflict.changeRequestId) {
+                <li>
+                  <span>{{ conflict.studentName }}</span>
+                  <span class="pill">{{ conflict.blockName }}</span>
+                  <span class="pill pill-blue">{{ conflict.overlapCount }} overlap(s)</span>
+                </li>
+              }
+            </ul>
+            <a class="link-action" [routerLink]="paths.requests">Review these requests →</a>
+          } @else {
+            <p class="empty-state">No known conflict among the pending requests with a validated timetable.</p>
+          }
+        } @else {
+          <p class="empty-state">
+            Overlaps are computed per request from the Hyperplanning timetables. A missing timetable means unknown
+            coverage, not a conflict-free schedule.
+          </p>
+        }
+      </section>
+    </div>
+  </section>
+} @else {
+  <section class="page">
+    <header class="page-header">
+      <div>
+        <h1>Hello {{ firstName() }}</h1>
+        <p>
+          @if (blockSummary(); as summary) {
+            {{ summary }} ·
+          }
+          Year 2026–2027
+        </p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" [routerLink]="paths.newRequest">New request</a>
+      </div>
+    </header>
+
+    @if (errorMessage(); as message) {
+      <p class="notice" role="alert">{{ message }}</p>
+    }
+
+    <section class="stats stats-three" aria-label="Indicators">
+      <article class="card stat-card">
+        <span>My groups</span>
+        <strong>{{ isStudentLoaded() ? myAssignments().length : '—' }}</strong>
+        <small>{{ blockSummary() || 'study blocks with a group' }}</small>
+      </article>
+      <article class="card stat-card">
+        <span>Pending requests</span>
+        <strong>{{ isStudentLoaded() ? myPendingCount() : '—' }}</strong>
+        <small>updated in real time</small>
+      </article>
+      <article class="card stat-card">
+        <span>Classes this week</span>
+        <strong>{{ weekClassCount() ?? '—' }}</strong>
+        <small>{{ weekClassCount() === null ? 'timetable not available' : 'from the imported timetable' }}</small>
+      </article>
+    </section>
+
+    <div class="row">
+      <section class="card">
+        <header class="card-header">
+          <h2>My assignments</h2>
+          <a class="link-action" [routerLink]="paths.myAssignments">See all →</a>
+        </header>
+        <ul class="assignment-list">
+          @for (assignment of myAssignments(); track assignment.assignmentId) {
+            <li class="assignment-item">
+              <span class="pill pill-blue">{{ assignment.studyBlockName }}</span>
+              <strong>{{ assignment.groupName }}</strong>
+            </li>
+          } @empty {
+            <li class="empty-state">{{ isStudentLoaded() ? 'You have no assignment yet.' : 'Loading…' }}</li>
+          }
+        </ul>
+      </section>
+
+      <section class="card is-side">
+        <header class="card-header">
+          <h2>My latest request</h2>
+          @if (latestRequest(); as request) {
+            <span class="status {{ statusClass(request.status) }}">{{ statusLabel(request.status) }}</span>
+          }
+        </header>
+        @if (latestRequest(); as request) {
+          <p class="request-title">#{{ request.id }} · {{ blockNameOf(request.studyBlockId) }}</p>
+          <p class="request-groups">
+            <span class="pill">{{ groupNameOf(request.fromGroupId) }}</span>
+            <span aria-hidden="true">→</span>
+            <span class="pill pill-blue">{{ groupNameOf(request.toGroupId) }}</span>
+          </p>
+          <p class="card-note">
+            Sent on {{ request.createdAtUtc | date: 'dd/MM/yyyy' }}.
+            @if (request.status === 'Pending') {
+              You will be notified as soon as the coordinator has made a decision.
+            }
+          </p>
+        } @else {
+          <p class="empty-state">{{ isStudentLoaded() ? 'You have not sent any request.' : 'Loading…' }}</p>
+        }
+      </section>
+    </div>
+
+    <section class="card">
+      <header class="card-header">
+        <h2>Upcoming classes</h2>
+        <a class="link-action" [routerLink]="paths.mySchedule">Full schedule →</a>
+      </header>
+      @if (weekClasses() === null) {
+        <p class="empty-state">Your timetable is not available yet, so upcoming classes are unknown.</p>
+      } @else {
+        <ul class="lessons">
+          @for (item of upcomingClasses(); track $index) {
+            <li>
+              <span class="lesson-day">{{ item.date | date: 'EEE dd' }}</span>
+              <span class="lesson-time">{{ item.startTime }}–{{ item.endTime }}</span>
+              <strong>{{ item.title }}</strong>
+              <span class="pill">{{ item.blockName }} · {{ item.groupName }}</span>
+            </li>
+          } @empty {
+            <li class="empty-state">No more classes this week.</li>
+          }
+        </ul>
+      }
+    </section>
+  </section>
+}

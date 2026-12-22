@@ -1,0 +1,75 @@
+:host {
+  display: block;
+}
+
+.assignment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.assignment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.assignment-head h2 {
+  flex: 1;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.capacity-pill {
+  background: var(--color-border-soft);
+}
+
+.block-select {
+  min-width: 200px;
+}
+
+.group-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.group-card.is-mine {
+  border-color: var(--color-navy);
+  background: var(--color-header-cell);
+}
+
+.group-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.notice-error {
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+@media (max-width: 900px) {
+  .assignment-grid {
+    grid-template-columns: 1fr;
+  }
+}

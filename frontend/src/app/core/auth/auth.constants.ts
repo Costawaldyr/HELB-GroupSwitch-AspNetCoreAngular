@@ -6,5 +6,5 @@ export const BEARER_SCHEME = 'Bearer';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   [USER_ROLE.Student]: 'Student',
-  [USER_ROLE.Admin]: 'Coordinateur',
+  [USER_ROLE.Admin]: 'Coordinator',
 };

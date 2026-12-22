@@ -1,0 +1,78 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>My assignments</h1>
+      <p>Each assignment is independent: changing one group does not change the others.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn" [routerLink]="paths.myRequests">My requests</a>
+      <a class="btn btn-primary" [routerLink]="paths.newRequest">New request</a>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+
+  @if (isLoading()) {
+    <p class="empty-state">Loading your assignments…</p>
+  } @else if (isEmpty()) {
+    <p class="empty-state">You have no assignment yet. Your coordinator will assign you to a group.</p>
+  } @else {
+    <section class="assignment-grid" aria-label="Assignments by study block">
+      @for (assignment of assignments(); track assignment.assignmentId) {
+        <article class="card">
+          <header class="assignment-head">
+            <span class="pill pill-blue">{{ assignment.studyBlockName }}</span>
+            <h2>{{ assignment.groupName }}</h2>
+            @if (assignment.groupCapacity !== null) {
+              <span class="pill capacity-pill">Capacity {{ assignment.groupCapacity }}</span>
+            }
+          </header>
+          <a class="btn" [routerLink]="paths.newRequest" [queryParams]="{ block: assignment.studyBlockId }">
+            Request a change for this block
+          </a>
+        </article>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="block-groups-title">
+      <header class="card-header">
+        <h2 id="block-groups-title">Groups of {{ selectedAssignment()?.studyBlockName }}</h2>
+        <label class="field block-select">
+          <span>Block</span>
+          <select (change)="onBlockChange($event)">
+            @for (assignment of assignments(); track assignment.assignmentId) {
+              <option [value]="assignment.studyBlockId" [selected]="assignment.studyBlockId === selectedBlockId()">
+                {{ assignment.studyBlockName }}
+              </option>
+            }
+          </select>
+        </label>
+      </header>
+
+      @if (groupsLoading()) {
+        <p class="empty-state">Loading groups…</p>
+      } @else {
+        <ul class="group-cards">
+          @for (group of blockGroups(); track group.id) {
+            <li class="group-card" [class.is-mine]="group.id === selectedAssignment()?.groupId">
+              <div class="group-card-head">
+                <strong>{{ group.name }}</strong>
+                @if (group.id === selectedAssignment()?.groupId) {
+                  <span class="pill pill-blue">My group</span>
+                }
+              </div>
+              <span class="pill">{{ group.capacity !== null ? 'Capacity ' + group.capacity : 'Capacity not set' }}</span>
+            </li>
+          } @empty {
+            <li class="empty-state">No group available for this block.</li>
+          }
+        </ul>
+      }
+      <p class="card-note">
+        Only group names and capacities are shown. The number of free places and the list of students in other groups are not accessible.
+      </p>
+    </section>
+  }
+</section>

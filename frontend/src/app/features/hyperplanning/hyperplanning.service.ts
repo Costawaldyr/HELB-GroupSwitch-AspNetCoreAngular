@@ -39,6 +39,27 @@ export class HyperplanningService {
     return this.http.post<ImportRunDto>(this.importsUrl, null, { params: toWeekParams(query) });
   }
 
+  // No group: the API imports every Hyperplanning promotion. Without weeks, the API uses its default range.
+  startFullImport(firstWeek?: number, lastWeek?: number): Observable<ImportRunDto> {
+    let params = new HttpParams();
+    if (firstWeek !== undefined && lastWeek !== undefined) {
+      params = params.set('firstWeek', firstWeek).set('lastWeek', lastWeek);
+    }
+    return this.http.post<ImportRunDto>(this.importsUrl, null, { params });
+  }
+
+  getLatestImports(): Observable<ImportRunDto[]> {
+    return this.http.get<ImportRunDto[]>(this.importsUrl);
+  }
+
+  getImport(id: number): Observable<ImportDetailsDto> {
+    return this.http.get<ImportDetailsDto>(`${this.importsUrl}/${id}`);
+  }
+
+  cancelImport(id: number): Observable<void> {
+    return this.http.post<void>(`${this.importsUrl}/${id}/cancel`, null);
+  }
+
   pollImport(id: number): Observable<ImportDetailsDto> {
     return this.http.get<ImportDetailsDto>(`${this.importsUrl}/${id}`).pipe(
       repeat({ delay: IMPORT_POLLING_DELAY_MS }),

@@ -1,9 +1,11 @@
-using GroupSwitch.Api.Dtos;
-using GroupSwitch.Api.Mapping;
+﻿using GroupSwitch.Api.Mapping;
+using GroupSwitch.Api.Security;
 using GroupSwitch.Business.Scraping.Interfaces;
 using GroupSwitch.Business.Scraping.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using GroupSwitch.Api.Dto.Schedules;
 
 namespace GroupSwitch.Api.Controllers
 {
@@ -12,7 +14,7 @@ namespace GroupSwitch.Api.Controllers
     [ApiController]
     public class SchedulesController : ControllerBase
     {
-        private const string BlankGroupMessage = "Le paramètre group est obligatoire.";
+        private const string BlankGroupMessage = "The group parameter is required.";
 
         private readonly IScheduleQueryService _scheduleQueryService;
         private readonly ScheduleDtoMapper _scheduleDtoMapper;
@@ -34,6 +36,11 @@ namespace GroupSwitch.Api.Controllers
                 return BadRequest(BlankGroupMessage);
             }
 
+            if (!await CanReadGroupAsync(group, cancellationToken))
+            {
+                return Forbid();
+            }
+
             try
             {
                 var overview = await _scheduleQueryService.GetScheduleAsync(group, firstWeek, lastWeek, cancellationToken);
@@ -48,6 +55,23 @@ namespace GroupSwitch.Api.Controllers
             {
                 return NotFound(exception.Message);
             }
+        }
+
+        // Admins read any group; a student only reads a group they are assigned to (identity comes from the JWT).
+        private async Task<bool> CanReadGroupAsync(string groupName, CancellationToken cancellationToken)
+        {
+            if (User.IsInRole(Roles.Admin))
+            {
+                return true;
+            }
+
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(userIdClaim, out var userId))
+            {
+                return false;
+            }
+
+            return await _scheduleQueryService.IsBlockOfStudentAsync(userId, groupName, cancellationToken);
         }
     }
 }

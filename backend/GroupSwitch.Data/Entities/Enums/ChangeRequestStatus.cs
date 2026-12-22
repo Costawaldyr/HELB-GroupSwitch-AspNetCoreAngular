@@ -9,7 +9,8 @@ namespace GroupSwitch.Data.Entities.Enums
     public enum ChangeRequestStatus
     {
         Pending = 0,
-        Accepted = 1,
-        Rejected = 2
+		Approved = 1,
+        Rejected = 2,
+        Cancelled = 3
     }
 }

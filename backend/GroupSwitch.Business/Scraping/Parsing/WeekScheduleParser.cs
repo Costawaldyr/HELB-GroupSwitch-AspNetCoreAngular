@@ -6,7 +6,7 @@ namespace GroupSwitch.Business.Scraping.Parsing
 {
     public class WeekScheduleParser : IWeekScheduleParser
     {
-        private const string InvalidPropertyFormat = "Propriété absente ou invalide : {0}.";
+        private const string InvalidPropertyFormat = "Missing or invalid property: {0}.";
 
         public IEnumerable<ParsedSession> Parse(string json)
         {
@@ -38,7 +38,8 @@ namespace GroupSwitch.Business.Scraping.Parsing
                 string.Join(HyperplanningKinds.Separator, NamesOf(contents, HyperplanningKinds.Teacher)),
                 string.Join(HyperplanningKinds.Separator, NamesOf(contents, HyperplanningKinds.Room)),
                 RemarkOf(course, contents, isCancelled),
-                isCancelled
+                isCancelled,
+                NamesOf(contents, HyperplanningKinds.SubGroup).Distinct().ToList()
             );
         }
 

@@ -1,0 +1,107 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>CSV / PDF exports</h1>
+      <p>Export all groups, those of a block or a specific group. Data as of the time of generation.</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" [disabled]="!canExport() || isExporting()" (click)="export()">
+        {{ isExporting() ? 'Generating…' : 'Export' }}
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="notice notice-error" role="alert">{{ message }}</p>
+  }
+  @if (successMessage(); as message) {
+    <p class="notice notice-success" role="status">{{ message }}</p>
+  }
+
+  <div class="row">
+    <section class="card options">
+      <header class="card-header"><h2>Export options</h2></header>
+
+      <fieldset>
+        <legend>Scope</legend>
+        <label class="check">
+          <input type="radio" name="scope" value="all" [checked]="scope() === 'all'" (change)="setScope($event)" />
+          All blocks and groups
+        </label>
+        <label class="check">
+          <input type="radio" name="scope" value="block" [checked]="scope() === 'block'" (change)="setScope($event)" />
+          All groups of a block
+        </label>
+        <label class="check">
+          <input type="radio" name="scope" value="group" [checked]="scope() === 'group'" (change)="setScope($event)" />
+          A specific group
+        </label>
+      </fieldset>
+
+      @if (scope() !== 'all') {
+        <label class="field">
+          Study block
+          <select (change)="setBlock($event)">
+            <option value="0" [selected]="blockId() === null">Choose a block…</option>
+            @for (block of blocks(); track block.id) {
+              <option [value]="block.id" [selected]="block.id === blockId()">{{ block.name }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      @if (scope() === 'group') {
+        <label class="field">
+          Group
+          <select (change)="setGroup($event)" [disabled]="blockId() === null">
+            <option value="0" [selected]="groupId() === null">Choose a group…</option>
+            @for (group of groups(); track group.id) {
+              <option [value]="group.id" [selected]="group.id === groupId()">{{ group.name }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      <fieldset>
+        <legend>Format</legend>
+        <label class="check">
+          <input type="radio" name="format" value="csv" [checked]="format() === 'csv'" (change)="setFormat($event)" />
+          CSV — Excel, LibreOffice
+        </label>
+        <label class="check">
+          <input type="radio" name="format" value="pdf" [checked]="format() === 'pdf'" (change)="setFormat($event)" />
+          PDF — Printable
+        </label>
+      </fieldset>
+
+      <p class="file-name" aria-live="polite">
+        <span class="visually-hidden">File name: </span>{{ fileName() }}
+      </p>
+      <button type="button" class="btn btn-primary" [disabled]="!canExport() || isExporting()" (click)="export()">
+        {{ isExporting() ? 'Generating…' : 'Generate export' }}
+      </button>
+    </section>
+
+    <section class="card">
+      <header class="card-header">
+        <h2>Preview</h2>
+        <span class="pill pill-blue">{{ format() === 'pdf' ? 'PDF' : 'CSV' }}</span>
+      </header>
+      <dl class="summary">
+        <dt>Scope</dt>
+        <dd>{{ scopeSummary() }}</dd>
+        <dt>File</dt>
+        <dd>{{ fileName() }}</dd>
+      </dl>
+      <p class="card-note">The preview describes the selection; the file content comes from the API.</p>
+      <p class="card-note">Columns: <code>Bloc;Groupe;Capacite;Effectif;Nom;Prenom</code></p>
+      <ul class="rules">
+        <li>One row per student; an empty group appears once (headcount 0)</li>
+        <li>CSV in UTF-8 with BOM, ";" separator, accents preserved</li>
+        <li>Values starting with = + - @ are neutralized (anti-formula)</li>
+        <li>PDF is paginated automatically</li>
+        <li>Export restricted to the coordinator (verified by the API)</li>
+      </ul>
+    </section>
+  </div>
+</section>

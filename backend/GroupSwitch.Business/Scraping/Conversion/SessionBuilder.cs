@@ -24,11 +24,29 @@ namespace GroupSwitch.Business.Scraping.Conversion
 
             foreach (var parsed in wantedSessions)
             {
-                yield return ToScheduledSession(parsed);
+                foreach (var session in ToScheduledSessions(parsed))
+                {
+                    yield return session;
+                }
             }
         }
 
-        private ScheduledSession ToScheduledSession(ParsedSession parsed)
+        // A course given to sub-groups "1" and "2" becomes two sessions; a course without sub-group stays one session of the promotion.
+        private IEnumerable<ScheduledSession> ToScheduledSessions(ParsedSession parsed)
+        {
+            if (parsed.SubGroupNames.Count == 0)
+            {
+                yield return ToScheduledSession(parsed, null);
+                yield break;
+            }
+
+            foreach (var subGroupName in parsed.SubGroupNames)
+            {
+                yield return ToScheduledSession(parsed, new StudentGroup { Name = subGroupName });
+            }
+        }
+
+        private ScheduledSession ToScheduledSession(ParsedSession parsed, StudentGroup? subGroup)
         {
             var start = _calculator.StartOf(parsed.Week, parsed.Position);
 
@@ -41,7 +59,8 @@ namespace GroupSwitch.Business.Scraping.Conversion
                 Teacher = parsed.Teacher,
                 Remark = parsed.Remark,
                 IsCancelled = parsed.IsCancelled,
-                Activity = new Activity { Title = parsed.Title }
+                Activity = new Activity { Title = parsed.Title },
+                StudentGroup = subGroup
             };
         }
     }

@@ -6,13 +6,16 @@ namespace GroupSwitch.Business.Scraping.Models
     public class HyperplanningSettingsValidator : IValidateOptions<HyperplanningSettings>
     {
         public const int LastPossibleWeek = 55;
+        public const int MaxParallelPages = 6;
 
-        private const string PageUrlMessage = "Hyperplanning:PageUrl doit être une adresse https absolue.";
-        private const string AcademicYearFormat = "Hyperplanning:AcademicYear est obligatoire et fait au plus {0} caractères.";
-        private const string FirstMondayMessage = "Hyperplanning:FirstMonday doit être un lundi.";
+        private const string ParallelPagesFormat = "Hyperplanning:ParallelPages must be between 1 and {0}.";
+
+        private const string PageUrlMessage = "Hyperplanning:PageUrl must be an absolute https address.";
+        private const string AcademicYearFormat = "Hyperplanning:AcademicYear is required and at most {0} characters long.";
+        private const string FirstMondayMessage = "Hyperplanning:FirstMonday must be a Monday.";
         private const string WeekRangeFormat = "Hyperplanning:FirstWeek et LastWeek doivent respecter 1 <= FirstWeek <= LastWeek <= {0}.";
-        private const string TimeoutMessage = "Hyperplanning:TimeoutMs doit être supérieur à 0.";
-        private const string DelayMessage = "Hyperplanning:DelayBetweenRequestsMs ne peut pas être négatif.";
+        private const string TimeoutMessage = "Hyperplanning:TimeoutMs must be greater than 0.";
+        private const string DelayMessage = "Hyperplanning:DelayBetweenRequestsMs cannot be negative.";
 
         public ValidateOptionsResult Validate(string? name, HyperplanningSettings settings)
         {
@@ -51,6 +54,11 @@ namespace GroupSwitch.Business.Scraping.Models
             if (settings.DelayBetweenRequestsMs < 0)
             {
                 yield return DelayMessage;
+            }
+
+            if (settings.ParallelPages < 1 || settings.ParallelPages > MaxParallelPages)
+            {
+                yield return string.Format(ParallelPagesFormat, MaxParallelPages);
             }
         }
     }

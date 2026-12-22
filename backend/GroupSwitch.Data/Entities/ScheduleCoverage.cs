@@ -3,15 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GroupSwitch.Data.Entities
 {
-    [Index(nameof(StudentGroupId), nameof(AcademicYear), nameof(WeekNumber), IsUnique = true)]
+    [Index(nameof(StudyBlockId), nameof(AcademicYear), nameof(WeekNumber), IsUnique = true)]
     public class ScheduleCoverage
     {
         public const int AcademicYearMaxLength = 20;
 
         public int Id { get; set; }
 
-        public StudentGroup? StudentGroup { get; set; }
-        public int StudentGroupId { get; set; }
+        // A retrieval covers a whole promotion (study block) for one week.
+        public StudyBlock? StudyBlock { get; set; }
+        public int StudyBlockId { get; set; }
 
         [MaxLength(AcademicYearMaxLength)]
         public string AcademicYear { get; set; } = string.Empty;

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace GroupSwitch.Data.Entities
 {
-    [Index(nameof(StudentGroupId), nameof(Start))]
+    [Index(nameof(StudyBlockId), nameof(Start))]
     public class ScheduledSession
     {
         public const int RoomMaxLength = 500;
@@ -37,8 +37,13 @@ namespace GroupSwitch.Data.Entities
 
         public bool IsCancelled { get; set; }
 
+        // Hyperplanning timetables belong to a promotion (our study block).
+        public StudyBlock? StudyBlock { get; set; }
+        public int StudyBlockId { get; set; }
+
+        // Null means the session concerns the whole promotion; otherwise only this sub-group (1, 2, A, B...).
         public StudentGroup? StudentGroup { get; set; }
-        public int StudentGroupId { get; set; }
+        public int? StudentGroupId { get; set; }
 
         public Activity? Activity { get; set; }
         public int ActivityId { get; set; }

@@ -1,6 +1,6 @@
-using GroupSwitch.Api.Dtos;
 using GroupSwitch.Business.Scraping.Models;
 using GroupSwitch.Data.Entities;
+using GroupSwitch.Api.Dto.Schedules;
 
 namespace GroupSwitch.Api.Mapping
 {
@@ -29,7 +29,7 @@ namespace GroupSwitch.Api.Mapping
                 throw new InvalidOperationException(ActivityNotLoadedMessage);
             }
 
-            return new SessionDto(session.Activity.Title, session.Start, session.End, session.Room, session.Teacher, session.Remark, session.IsCancelled);
+            return new SessionDto(session.Activity.Title, session.Start, session.End, session.Room, session.Teacher, session.Remark, session.IsCancelled, session.StudentGroup?.Name);
         }
     }
 }

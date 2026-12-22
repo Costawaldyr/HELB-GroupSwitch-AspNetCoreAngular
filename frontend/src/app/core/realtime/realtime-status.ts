@@ -6,6 +6,6 @@ export const REALTIME_STATUS = {
 export type RealtimeStatus = (typeof REALTIME_STATUS)[keyof typeof REALTIME_STATUS];
 
 export const REALTIME_STATUS_LABELS: Record<RealtimeStatus, string> = {
-  [REALTIME_STATUS.Connected]: 'Temps réel · connecté',
-  [REALTIME_STATUS.Disconnected]: 'Temps réel · hors ligne',
+  [REALTIME_STATUS.Connected]: 'Real time · connected',
+  [REALTIME_STATUS.Disconnected]: 'Real time · offline',
 };

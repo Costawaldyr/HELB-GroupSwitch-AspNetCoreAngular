@@ -1,5 +1,5 @@
-﻿using GroupSwitch.Api.Dtos;
-using GroupSwitch.Data.Entities;
+﻿using GroupSwitch.Data.Entities;
+using GroupSwitch.Api.Dto.Imports;
 
 namespace GroupSwitch.Api.Mapping
 {

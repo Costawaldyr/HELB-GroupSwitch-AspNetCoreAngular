@@ -1,4 +1,6 @@
+using GroupSwitch.Api.Hubs;
 using GroupSwitch.Business.Scraping.Interfaces;
+using Microsoft.AspNetCore.SignalR;
 
 namespace GroupSwitch.Api.Workers
 {
@@ -9,9 +11,11 @@ namespace GroupSwitch.Api.Workers
         private readonly IImportQueueService _importQueueService;
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<HyperplanningImportWorker> _logger;
+        private readonly IHubContext<NotificationsHub> _hubContext;
 
-        public HyperplanningImportWorker(IImportQueueService importQueueService, IServiceScopeFactory scopeFactory,ILogger<HyperplanningImportWorker> logger)
+        public HyperplanningImportWorker(IImportQueueService importQueueService, IServiceScopeFactory scopeFactory,ILogger<HyperplanningImportWorker> logger, IHubContext<NotificationsHub> hubContext)
         {
+            _hubContext = hubContext;
             _importQueueService = importQueueService;
             _scopeFactory = scopeFactory;
             _logger = logger;
@@ -67,6 +71,21 @@ namespace GroupSwitch.Api.Workers
             {
                 _logger.LogError(exception, "Hyperplanning import {ImportRunId} failed.", importRunId);
                 await importService.FailIfStillRunningAsync(importRunId, UnexpectedFailureReason);
+            }
+
+            await NotifyImportFinishedAsync();
+        }
+
+        // The import runs outside any HTTP request: tell the open screens that schedules and import logs changed.
+        private async Task NotifyImportFinishedAsync()
+        {
+            try
+            {
+                await _hubContext.Clients.All.SendAsync(NotificationsHub.DataChangedEvent, "Hyperplanning");
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(exception, "Could not broadcast the end of a Hyperplanning import.");
             }
         }
     }

@@ -1,5 +1,10 @@
 <header class="navbar">
-  <button type="button" class="icon-button menu-button" (click)="toggleMenu()" aria-label="Ouvrir le menu">
+  <button
+    type="button"
+    class="icon-button menu-button"
+    (click)="toggleMenu()"
+    aria-label="Open menu"
+  >
     <lucide-icon [img]="icons.menu" [size]="22" aria-hidden="true" />
   </button>
 
@@ -11,35 +16,125 @@
   </a>
 
   @if (canSearch()) {
-    <form class="search" role="search" (submit)="$event.preventDefault(); search(searchInput)">
-      <lucide-icon class="search-icon" [img]="icons.search" [size]="18" aria-hidden="true" />
-      <label for="navbar-search" class="visually-hidden">Rechercher un étudiant ou un groupe</label>
-      <input
-        #searchInput
-        id="navbar-search"
-        type="search"
-        class="search-input"
-        placeholder="Rechercher un étudiant, un groupe…"
-        autocomplete="off"
-      />
-      <kbd class="search-shortcut">Ctrl K</kbd>
-    </form>
+    <div class="search-box">
+      <form class="search" role="search" (submit)="$event.preventDefault(); submitSearch(searchInput)">
+        <lucide-icon class="search-icon" [img]="icons.search" [size]="18" aria-hidden="true" />
+        <label for="navbar-search" class="visually-hidden">Search for a student, a block or a group</label>
+        <input
+          #searchInput
+          id="navbar-search"
+          type="search"
+          class="search-input"
+          placeholder="Search for a student, a block, a group…"
+          autocomplete="off"
+          role="combobox"
+          aria-controls="search-suggestions"
+          aria-autocomplete="list"
+          [attr.aria-expanded]="isSuggestionPanelOpen() && allSuggestions().length > 0"
+          (focus)="onSearchFocus()"
+          (input)="onSearchInput(searchInput.value)"
+          (keydown)="onSearchKeydown($event)"
+        />
+        <kbd class="search-shortcut">Ctrl K</kbd>
+      </form>
+
+      @if (isSuggestionPanelOpen() && allSuggestions().length > 0) {
+        <ul id="search-suggestions" class="suggestions" role="listbox">
+          @for (suggestion of allSuggestions(); track suggestion.kind + suggestion.id; let i = $index) {
+            <li role="option" [attr.aria-selected]="i === activeSuggestionIndex()">
+              <button
+                type="button"
+                class="suggestion"
+                [class.is-active]="i === activeSuggestionIndex()"
+                (click)="openSuggestion(suggestion, searchInput)"
+              >
+                <span class="suggestion-kind" [class.is-block]="suggestion.kind !== 'student'">
+                  {{ suggestion.kind === 'block' ? 'Block' : suggestion.kind === 'group' ? 'Group' : 'Student' }}
+                </span>
+                <span class="suggestion-label">{{ suggestion.label }}</span>
+                @if (suggestion.kind !== 'block') {
+                  <span class="suggestion-detail">{{ suggestion.detail }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
   }
 
   <div class="navbar-spacer"></div>
+
+  @if (canSearch()) {
+    <button
+      type="button"
+      class="sync-action"
+      [disabled]="sync.isRunning()"
+      [attr.title]="sync.message()"
+      (click)="sync.start()"
+    >
+      <lucide-icon
+        [img]="icons.sync"
+        [size]="16"
+        [class.is-spinning]="sync.isRunning()"
+        aria-hidden="true"
+      />
+      {{ sync.isRunning() ? 'Synchronizing…' : 'Synchronize' }}
+    </button>
+    @if (sync.state() !== 'idle') {
+      <span
+        class="sync-message"
+        [class.is-error]="sync.state() === 'failed'"
+        [class.is-warning]="sync.state() === 'partial'"
+        role="status"
+        >{{ sync.message() }}</span
+      >
+    }
+  }
 
   <span class="realtime-status" [class.is-connected]="isRealtimeConnected()" role="status">
     <span class="realtime-dot" aria-hidden="true"></span>
     {{ realtimeLabels[realtimeStatus()] }}
   </span>
 
-  <button type="button" class="icon-button notifications" aria-label="Notifications">
-    <lucide-icon [img]="icons.bell" [size]="20" aria-hidden="true" />
-    @if (unreadNotificationCount() > 0) {
-      <span class="notification-dot" aria-hidden="true"></span>
-      <span class="visually-hidden">{{ unreadNotificationCount() }} notifications non lues</span>
+  <div class="notifications-wrap">
+    <button
+      type="button"
+      class="icon-button notifications"
+      aria-label="Notifications"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="isNotificationMenuOpen()"
+      (click)="toggleNotificationMenu()"
+    >
+      <lucide-icon [img]="icons.bell" [size]="20" aria-hidden="true" />
+      @if (unreadNotificationCount() > 0) {
+        <span class="notification-count" aria-hidden="true">{{ unreadNotificationCount() > 9 ? '9+' : unreadNotificationCount() }}</span>
+        <span class="visually-hidden">{{ unreadNotificationCount() }} pending requests</span>
+      }
+    </button>
+
+    @if (isNotificationMenuOpen()) {
+      <div class="notification-menu" role="menu">
+        <p class="notification-title">Pending requests ({{ unreadNotificationCount() }})</p>
+        @for (request of latestRequests(); track request.id) {
+          <a
+            class="notification-item"
+            role="menuitem"
+            [routerLink]="[requestsPath, request.id]"
+            (click)="closeNotificationMenu()"
+          >
+            <strong>{{ request.studentName }}</strong>
+            <span>{{ request.blockName }} · {{ request.fromGroupName }} → {{ request.toGroupName }}</span>
+          </a>
+        } @empty {
+          <p class="notification-empty">No new requests.</p>
+        }
+        <a class="notification-all" [routerLink]="requestsPath" (click)="closeNotificationMenu()">
+          View all requests
+        </a>
+      </div>
     }
-  </button>
+  </div>
 
   @if (session(); as currentSession) {
     <div class="navbar-divider" aria-hidden="true"></div>
@@ -55,7 +150,9 @@
       >
         <span class="user-avatar" aria-hidden="true">{{ initialsOf(currentSession) }}</span>
         <span class="user-text">
-          <span class="user-name">{{ currentSession.firstName }} {{ currentSession.lastName }}</span>
+          <span class="user-name"
+            >{{ currentSession.firstName }} {{ currentSession.lastName }}</span
+          >
           <span class="user-role">{{ roleLabels[currentSession.role] }}</span>
         </span>
         <lucide-icon class="user-chevron" [img]="icons.chevron" [size]="16" aria-hidden="true" />
@@ -65,7 +162,7 @@
         <div id="user-menu" class="user-menu" role="menu">
           <button type="button" class="user-menu-item" role="menuitem" (click)="logout()">
             <lucide-icon [img]="icons.logout" [size]="16" aria-hidden="true" />
-            Déconnexion
+            Sign out
           </button>
         </div>
       }

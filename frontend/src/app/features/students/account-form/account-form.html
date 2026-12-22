@@ -7,8 +7,16 @@
   <form class="account-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
     <header class="dialog-header">
       <div>
-        <h2 id="account-dialog-title">New account</h2>
-        <p>Create a student or coordinator account.</p>
+        <h2 id="account-dialog-title">
+          {{ isEditing() ? 'Edit student' : 'New student' }}
+        </h2>
+        <p>
+          {{
+            isEditing()
+              ? 'Update the student information.'
+              : 'Create a student account. Coordinator accounts are created in Settings.'
+          }}
+        </p>
       </div>
       <button type="button" class="icon-button" aria-label="Close" (click)="cancelled.emit()">
         ×
@@ -17,32 +25,10 @@
 
     <div class="dialog-body">
       @if (errorMessage()) {
-        <p class="form-error" role="alert">{{ errorMessage() }}</p>
+        <p class="form-error" role="alert">
+          <strong>Saving failed.</strong> {{ errorMessage() }}
+        </p>
       }
-
-      <fieldset class="role-group">
-        <legend>Account type</legend>
-
-        <label class="role-option">
-          <input
-            type="radio"
-            name="role"
-            [checked]="isStudent()"
-            (change)="onRoleChange(userRoles.Student)"
-          />
-          Student
-        </label>
-
-        <label class="role-option">
-          <input
-            type="radio"
-            name="role"
-            [checked]="!isStudent()"
-            (change)="onRoleChange(userRoles.Admin)"
-          />
-          Coordinator
-        </label>
-      </fieldset>
 
       <div class="field-grid">
         @if (isStudent()) {
@@ -83,21 +69,23 @@
           }
         </div>
 
-        <div class="field full">
-          <label for="username">Username</label>
-          <input
-            id="username"
-            formControlName="username"
-            autocomplete="off"
-            [attr.aria-invalid]="fieldError('username') !== null"
-          />
-          @if (fieldError('username'); as message) {
-            <p class="field-error">{{ message }}</p>
-          }
-        </div>
+        @if (!isEditing()) {
+          <div class="field full">
+            <label for="username">Username</label>
+            <input
+              id="username"
+              formControlName="username"
+              autocomplete="off"
+              [attr.aria-invalid]="fieldError('username') !== null"
+            />
+            @if (fieldError('username'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        }
 
         <div class="field full">
-          <label for="email">Email</label>
+          <label for="email">E-mail</label>
           <input
             id="email"
             type="email"
@@ -109,26 +97,94 @@
           }
         </div>
 
-        <div class="field full">
-          <label for="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            formControlName="password"
-            autocomplete="new-password"
-            [attr.aria-invalid]="fieldError('password') !== null"
-          />
-          @if (fieldError('password'); as message) {
+        @if (!isEditing()) {
+          <div class="field full">
+            <label for="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              [attr.aria-invalid]="fieldError('password') !== null"
+            />
+            @if (fieldError('password'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      @if (isStudent() && !isEditing()) {
+        <fieldset class="assignments-group">
+          <legend>Initial assignments</legend>
+
+          <div class="assignment-picker">
+            <select
+              #blockSelect
+              aria-label="Study block"
+              (change)="onBlockSelected(blockSelect.value)"
+            >
+              <option value="">Choose a block</option>
+              @for (block of studyBlocks(); track block.id) {
+                <option [value]="block.id" [selected]="block.id === selectedBlockId()">
+                  {{ block.name }}
+                </option>
+              }
+            </select>
+
+            <select
+              #groupSelect
+              aria-label="Group"
+              [disabled]="selectedBlockId() === null"
+              (change)="onGroupSelected(groupSelect.value)"
+            >
+              <option value="">Choose a group</option>
+              @for (group of availableGroups(); track group.id) {
+                <option [value]="group.id" [selected]="group.id === selectedGroupId()">
+                  {{ group.name }}
+                </option>
+              }
+            </select>
+
+            <button type="button" class="button-secondary" (click)="addAssignment()">
+              Add
+            </button>
+          </div>
+
+          @if (assignmentError(); as message) {
             <p class="field-error">{{ message }}</p>
           }
-        </div>
-      </div>
+
+          <ul class="assignment-list">
+            @for (row of assignmentRows(); track row.studyBlockId) {
+              <li>
+                <span>{{ row.blockName }} → {{ row.groupName }}</span>
+                <button
+                  type="button"
+                  class="text-button text-button-danger"
+                  (click)="removeAssignment(row.studyBlockId)"
+                >
+                  Remove
+                </button>
+              </li>
+            } @empty {
+              <li class="muted">No assignments yet.</li>
+            }
+          </ul>
+        </fieldset>
+      }
     </div>
 
     <footer class="dialog-footer">
       <button type="button" class="button-secondary" (click)="cancelled.emit()">Cancel</button>
       <button type="submit" class="button-primary" [disabled]="isSubmitting()">
-        {{ isSubmitting() ? 'Saving...' : 'Create account' }}
+        {{
+          isSubmitting()
+            ? 'Saving…'
+            : isEditing()
+              ? 'Save changes'
+              : 'Create account'
+        }}
       </button>
     </footer>
   </form>

@@ -223,7 +223,7 @@ namespace GroupSwitch.Data.Migrations
                     b.Property<int>("SessionCount")
                         .HasColumnType("int");
 
-                    b.Property<int>("StudentGroupId")
+                    b.Property<int>("StudyBlockId")
                         .HasColumnType("int");
 
                     b.Property<int>("WeekNumber")
@@ -231,7 +231,7 @@ namespace GroupSwitch.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StudentGroupId", "AcademicYear", "WeekNumber")
+                    b.HasIndex("StudyBlockId", "AcademicYear", "WeekNumber")
                         .IsUnique();
 
                     b.ToTable("ScheduleCoverages");
@@ -271,7 +271,10 @@ namespace GroupSwitch.Data.Migrations
                     b.Property<DateTime>("Start")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("StudentGroupId")
+                    b.Property<int?>("StudentGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudyBlockId")
                         .HasColumnType("int");
 
                     b.Property<string>("Teacher")
@@ -286,7 +289,9 @@ namespace GroupSwitch.Data.Migrations
 
                     b.HasIndex("ActivityId");
 
-                    b.HasIndex("StudentGroupId", "Start");
+                    b.HasIndex("StudentGroupId");
+
+                    b.HasIndex("StudyBlockId", "Start");
 
                     b.ToTable("ScheduledSessions");
                 });
@@ -531,13 +536,13 @@ namespace GroupSwitch.Data.Migrations
 
             modelBuilder.Entity("GroupSwitch.Data.Entities.ScheduleCoverage", b =>
                 {
-                    b.HasOne("GroupSwitch.Data.Entities.StudentGroup", "StudentGroup")
+                    b.HasOne("GroupSwitch.Data.Entities.StudyBlock", "StudyBlock")
                         .WithMany()
-                        .HasForeignKey("StudentGroupId")
+                        .HasForeignKey("StudyBlockId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("StudentGroup");
+                    b.Navigation("StudyBlock");
                 });
 
             modelBuilder.Entity("GroupSwitch.Data.Entities.ScheduledSession", b =>
@@ -550,13 +555,19 @@ namespace GroupSwitch.Data.Migrations
 
                     b.HasOne("GroupSwitch.Data.Entities.StudentGroup", "StudentGroup")
                         .WithMany("Sessions")
-                        .HasForeignKey("StudentGroupId")
+                        .HasForeignKey("StudentGroupId");
+
+                    b.HasOne("GroupSwitch.Data.Entities.StudyBlock", "StudyBlock")
+                        .WithMany()
+                        .HasForeignKey("StudyBlockId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Activity");
 
                     b.Navigation("StudentGroup");
+
+                    b.Navigation("StudyBlock");
                 });
 
             modelBuilder.Entity("GroupSwitch.Data.Entities.Student", b =>

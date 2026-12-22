@@ -22,6 +22,8 @@ namespace GroupSwitch.Data.Entities
         public int? StudyBlockId { get; set; }
         public StudyBlock? StudyBlock { get; set; }
 
+        // Groups come from Hyperplanning sub-groups (1, 2, A, B...) and always belong to the block they were read in.
+
         public List<ScheduledSession> Sessions { get; set; } = new();
         public List<Assignment> Assignments { get; set; } = new();
     }

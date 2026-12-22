@@ -1,10 +1,10 @@
-using GroupSwitch.Api.Dtos;
 using GroupSwitch.Api.Mapping;
 using GroupSwitch.Api.Security;
 using GroupSwitch.Business.Scraping.Interfaces;
 using GroupSwitch.Business.Scraping.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using GroupSwitch.Api.Dto.Imports;
 
 namespace GroupSwitch.Api.Controllers
 {
@@ -84,6 +84,7 @@ namespace GroupSwitch.Api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Policies.AdminOnly)]
         [Route("imports/{id:int}", Name = nameof(GetImport))]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ImportDetailsDto))]
         [ProducesResponseType(StatusCodes.Status404NotFound, Type = typeof(string))]
@@ -102,6 +103,7 @@ namespace GroupSwitch.Api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = Policies.AdminOnly)]
         [Route("imports", Name = nameof(GetLatestImports))]
         [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<ImportRunDto>))]
         public async Task<IActionResult> GetLatestImports()

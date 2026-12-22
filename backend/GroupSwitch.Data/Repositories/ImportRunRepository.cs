@@ -7,7 +7,7 @@ namespace GroupSwitch.Data.Repositories
 {
     public class ImportRunRepository : IImportRunRepository
     {
-        private const string UnknownImportFormat = "Import {0} introuvable.";
+        private const string UnknownImportFormat = "Import {0} not found.";
 
         private readonly GroupSwitchDbContext _dbContext;
 

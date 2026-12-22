@@ -4,6 +4,8 @@ export interface ScheduledSession {
   teacher: string;
   studyBlockNumber: number;
   groupName: string;
+  // Sub-group of the promotion (1, 2, A, B...); null when the course concerns the whole promotion.
+  subGroupName: string | null;
   room: string;
   dayOfWeek: number;
   startTime: string;
@@ -25,6 +27,7 @@ export interface ScheduleSessionDto {
   readonly teacher: string;
   readonly remark: string;
   readonly isCancelled: boolean;
+  readonly groupName: string | null;
 }
 
 export interface WeekScheduleDto {
